@@ -1,0 +1,71 @@
+"""The local listener the hooks talk to, and the program's entry point."""
+import json
+import os
+import subprocess
+import sys
+import threading
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import app, config, win32
+
+
+# ------------------------------------------------------------------ http ---
+def make_handler(hub):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                d = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                d = {}
+            out = {"ok": True}
+            if self.path == "/permission":
+                out = {"decision": hub.on_hold(d, "perm")}
+            elif self.path == "/question":
+                out = {"decision": hub.on_hold(d, "ask")}
+            elif self.path == "/event":
+                hub.on_event(d)
+            elif self.path == "/show":
+                hub.show_req = True
+            body = json.dumps(out).encode()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                pass
+
+    return H
+
+
+def main():
+    hub = app.Hub()
+    try:
+        ThreadingHTTPServer.daemon_threads = True
+        srv = ThreadingHTTPServer(("127.0.0.1", config.PORT), make_handler(hub))
+    except OSError:
+        # already running: ask that copy to show itself
+        try:
+            req = urllib.request.Request("http://127.0.0.1:%d/show" % config.PORT, data=b"{}")
+            urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=1)
+        except Exception:
+            pass
+        return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if os.path.exists(config.INSTALLER):   # clear out stand-in files an update left for open chats
+        try:
+            subprocess.Popen([sys.executable, config.INSTALLER, "--tidy"],
+                    creationflags=win32.CREATE_NO_WINDOW)
+        except OSError:
+            pass
+    threading.Thread(target=hub.poll_loop, daemon=True).start()
+    hub.build_ui()
+    hub.root.after(1500, hub.warm_toast)
+    hub.root.mainloop()
