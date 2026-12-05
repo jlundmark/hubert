@@ -9,6 +9,8 @@ Chats in VS Code get everything. For chats in the Claude app or a terminal Huber
 the right window forward but cannot pick the chat inside it, so a reply is copied for you
 to paste, not pasted for you.
 
+![A chat in Hubert asks for permission, Allow is clicked, and it carries on (staged with made-up chats)](docs/demo.gif)
+
 ![Hubert's four faces: working, needs you, finished, idle](logo-preview.png)
 
 > Hubert is an independent, unofficial project. It is not made, endorsed or supported
