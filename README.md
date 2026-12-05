@@ -11,6 +11,10 @@ to paste, not pasted for you.
 
 ![Hubert's four faces: working, needs you, finished, idle](logo-preview.png)
 
+> Hubert is an independent, unofficial project. It is not made, endorsed or supported
+> by Anthropic or Microsoft. "Claude" and "Claude Code" are Anthropic's names, used
+> here only to say what Hubert works with.
+
 ## What it does
 
 - **One bot per chat**, each in its own colour, named like the VS Code tab. The face
@@ -267,3 +271,18 @@ once) and an internet connection.
 Hubert relies on Claude Code details that are not a public contract: the layout of
 `~/.claude/sessions/*.json`, the transcript record types, and the extension's
 `vscode://` link. A Claude Code update can change them.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `python tests/lint.py` before sending
+a change, and mention in the pull request which of the integration checks you ran.
+
+## License
+
+Hubert is released under the [MIT License](LICENSE).
+
+Read aloud uses [`edge-tts`](https://github.com/rany2/edge-tts) (LGPLv3), which the
+installer downloads from PyPI into `%USERPROFILE%\.hubert\lib`; it is not included in
+this repository. `edge-tts` talks to Microsoft's online speech service, which has no
+published terms for this use and may change or stop working; Hubert then falls back to
+the built-in Windows voice.
