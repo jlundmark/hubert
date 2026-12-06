@@ -154,7 +154,7 @@ class LayoutMixin:
         if sel:
             entry = self.render_detail(sel)
         elif not rows:
-            tk.Label(self.body, text="No Claude Code chats are open.", bg=theme.BG, fg=theme.SUB,
+            tk.Label(self.body, text="No Claude Code chats are open", bg=theme.BG, fg=theme.SUB,
                      font=self.f_n, pady=18).pack(fill="x")
         else:
             for r in rows:

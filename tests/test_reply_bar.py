@@ -125,7 +125,7 @@ def state(hub):
 def fold_label(hub):
     for sec in hub.body.winfo_children():
         for w in sec.winfo_children():
-            if isinstance(w, tk.Label) and "RECENT ACTIVITY" in str(w.cget("text")):
+            if isinstance(w, tk.Label) and "Recent activity" in str(w.cget("text")):
                 return w
 
 

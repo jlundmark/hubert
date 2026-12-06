@@ -10,12 +10,12 @@ class ViewsMixin:
         needs = st == "needs"
         card = tk.Frame(self.body, bg=theme.CARD, highlightthickness=1,
                         highlightbackground=theme.ACCENT if needs else theme.CARD)
-        card.pack(fill="x", padx=int(8 * k), pady=int(3 * k))
+        card.pack(fill="x", padx=int(8 * k), pady=int(4 * k))
         if st == "idle" and not detail and self.confirm_end != sid:
             # resting chats take one slim line
             bot = tk.Canvas(card, bg=theme.CARD, highlightthickness=0, width=int(26 * k), height=int(28 * k))
-            bot.pack(side="left", padx=(int(12 * k), int(6 * k)), pady=int(4 * k))
-            mascot.draw_bot(bot, r["color"], st, k * 0.58, int(1 * k), int(1 * k))
+            bot.pack(side="left", padx=(int(12 * k), int(8 * k)), pady=int(4 * k))
+            mascot.draw_bot(bot, r["color"], st, k * 0.58, 0, int(1 * k))
             self.icon(card, self.G("close"), lambda: self.ask_end(sid), side="right", bg=theme.CARD, pad=(0,
                     4), small=True)
             self.icon(card, self.G("open"), lambda: self.open_session(r), side="right", bg=theme.CARD,
@@ -32,8 +32,8 @@ class ViewsMixin:
         top = tk.Frame(card, bg=theme.CARD)
         top.pack(fill="x")
         bot = tk.Canvas(top, bg=theme.CARD, highlightthickness=0, width=int(46 * k), height=int(48 * k))
-        bot.pack(side="left", padx=(int(10 * k), int(6 * k)), pady=int(8 * k))
-        mascot.draw_bot(bot, r["color"], st, k * 1.05, int(2 * k), int(1 * k))
+        bot.pack(side="left", padx=(int(12 * k), int(8 * k)), pady=int(8 * k))
+        mascot.draw_bot(bot, r["color"], st, k * 1.05, 0, int(1 * k))
         side = tk.Frame(top, bg=theme.CARD)
         side.pack(side="right", padx=(0, int(4 * k)))
         self.icon(side, self.G("open"), lambda: self.open_session(r), side="top", bg=theme.CARD)
@@ -62,10 +62,10 @@ class ViewsMixin:
             b = tk.Label(pl, text=label[:34], bg=theme.CARD, fg=theme.SUB, font=self.f_s, anchor="w")
             b.pack(side="left", padx=4)
             bw = int(230 * k)
-            bar = tk.Canvas(mid, bg=theme.CARD, highlightthickness=0, width=bw, height=int(5 * k))
-            bar.pack(anchor="w", pady=(2, 0))
-            bar.create_rectangle(0, 1, bw, int(4 * k), fill=theme.CARD_HI, outline="")
-            bar.create_rectangle(0, 1, int(bw * done / len(tasks)), int(4 * k), fill=theme.ACCENT, outline="")
+            bar = tk.Canvas(mid, bg=theme.CARD, highlightthickness=0, width=bw, height=int(4 * k))
+            bar.pack(anchor="w", pady=(4, 0))
+            bar.create_rectangle(0, 0, bw, int(4 * k), fill=theme.CARD_HI, outline="")
+            bar.create_rectangle(0, 0, int(bw * done / len(tasks)), int(4 * k), fill=theme.ACCENT, outline="")
             click += [pl, a, b, bar]
         else:
             place = "" if r["entry"] == "claude-vscode" else "  \u00b7  " + config.PLACES[r["entry"]][0]
@@ -79,9 +79,9 @@ class ViewsMixin:
                 w.config(cursor="hand2")
         if self.confirm_end == sid:
             bar = tk.Frame(card, bg=theme.CARD)
-            bar.pack(fill="x", padx=int(12 * k), pady=(0, int(10 * k)))
+            bar.pack(fill="x", padx=int(12 * k), pady=(0, int(12 * k)))
             tk.Label(bar, text="End this session? It stops whatever it is doing.", bg=theme.CARD,
-                     fg=theme.TEXT, font=self.f_n, anchor="w").pack(fill="x", pady=(0, 5))
+                     fg=theme.TEXT, font=self.f_n, anchor="w").pack(fill="x", pady=(0, 8))
             self.button(bar, "End session", lambda: self.end_session(r), danger=True)
             self.button(bar, "Cancel", lambda: self.ask_end(None))
         elif needs:
@@ -91,13 +91,13 @@ class ViewsMixin:
     def render_needs(self, card, r):
         k, p = self.scale, r["pend"]
         box = tk.Frame(card, bg=theme.INSET)
-        box.pack(fill="x", padx=int(10 * k), pady=(0, int(10 * k)))
-        pad = dict(padx=int(10 * k))
+        box.pack(fill="x", padx=int(12 * k), pady=(0, int(12 * k)))
+        pad = dict(padx=int(12 * k))
         if p and p["type"] == "perm":
             tk.Label(box, text=p["summary"][:400], bg=theme.INSET, fg=theme.TEXT, font=self.f_m, anchor="w",
-                     justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(8, 6), **pad)
+                     justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(8, 8), **pad)
             bar = tk.Frame(box, bg=theme.INSET)
-            bar.pack(fill="x", pady=(0, 9), **pad)
+            bar.pack(fill="x", pady=(0, 12), **pad)
             self.button(bar, "Allow", lambda: self.decide(p, "allow"), primary=True)
             self.button(bar, "Deny", lambda: self.decide(p, "deny"))
             self.button(bar, "In " + config.PLACES[r["entry"]][0],
@@ -105,11 +105,11 @@ class ViewsMixin:
             return
         questions = p["questions"] if p else (r["tx"]["question"] or [])
         if not questions:
-            tk.Label(box, text="Claude is waiting on you %s." % config.PLACES[r["entry"]][1], bg=theme.INSET, fg=theme.TEXT,
-                     font=self.f_n, anchor="w").pack(fill="x", pady=(8, 6), **pad)
+            tk.Label(box, text="Claude is waiting on you %s" % config.PLACES[r["entry"]][1], bg=theme.INSET, fg=theme.TEXT,
+                     font=self.f_n, anchor="w").pack(fill="x", pady=(8, 8), **pad)
         for i, q in enumerate(questions):
             if q.get("header"):
-                tk.Label(box, text=" %s " % q["header"].upper(), bg=theme.ACCENT, fg=theme.ON_ACCENT,
+                tk.Label(box, text=q["header"], bg=theme.INSET, fg=theme.SUB,
                          font=self.f_s).pack(anchor="w", pady=(8, 0), **pad)
             tk.Label(box, text=q.get("question", ""), bg=theme.INSET, fg=theme.TEXT, font=self.f_b, anchor="w",
                      justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(4, 4), **pad)
@@ -120,12 +120,12 @@ class ViewsMixin:
                                fg=theme.TEXT if on else theme.SUB, font=self.f_n, anchor="w", padx=8, pady=4,
                                highlightthickness=1, highlightbackground=theme.ACCENT if on else theme.CARD,
                                justify="left", wraplength=self.wrap(80))
-                row.pack(fill="x", pady=1, **pad)
+                row.pack(fill="x", pady=2, **pad)
                 if p:
                     row.config(cursor="hand2")
                     row.bind("<Button-1>", lambda e, i=i, l=label: self.pick(p, i, l))
         bar = tk.Frame(box, bg=theme.INSET)
-        bar.pack(fill="x", pady=(6, 9), **pad)
+        bar.pack(fill="x", pady=(8, 12), **pad)
         if p:
             self.button(bar, "Send", lambda: self.send_answers(p), primary=True)
             self.button(bar, "Type " + config.PLACES[r["entry"]][1],
@@ -142,11 +142,11 @@ class ViewsMixin:
                        side="left", pad=(4, 0))
         self.render_card(r, detail=True)
         sec = tk.Frame(self.body, bg=theme.BG)
-        sec.pack(fill="x", padx=int(14 * k))
+        sec.pack(fill="x", padx=int(12 * k))
 
         def heading(t):
-            tk.Label(sec, text=t.upper(), bg=theme.BG, fg=theme.DIM, font=self.f_s, anchor="w").pack(
-                fill="x", pady=(8, 2))
+            tk.Label(sec, text=t, bg=theme.BG, fg=theme.DIM, font=self.f_s, anchor="w").pack(
+                fill="x", pady=(12, 4))
 
         def item(glyph, color, text, fg):
             row = tk.Frame(sec, bg=theme.BG)
@@ -167,10 +167,10 @@ class ViewsMixin:
                     item("todo", theme.DIM, t["c"], theme.SUB)
         if tx["activity"]:
             shown = self.cfg.get("activity", True)
-            fold = tk.Label(sec, text="%s  RECENT ACTIVITY%s" % (
+            fold = tk.Label(sec, text="%s  Recent activity%s" % (
                 "\u25be" if shown else "\u25b8", "" if shown else "  (%d)" % len(tx["activity"])),
                 bg=theme.BG, fg=theme.DIM, font=self.f_s, anchor="w", cursor="hand2")
-            fold.pack(fill="x", pady=(8, 2))
+            fold.pack(fill="x", pady=(12, 4))
             fold.bind("<Button-1>", lambda e: (self.toggle_activity(), "break")[1])
             for a in tx["activity"] if shown else ():
                 running = not a["done"] and r["state"] in ("working", "needs")
@@ -178,8 +178,8 @@ class ViewsMixin:
                      theme.TEXT if running else theme.SUB)
         if tx["text"]:
             hrow = tk.Frame(sec, bg=theme.BG)
-            hrow.pack(fill="x", pady=(8, 2))
-            tk.Label(hrow, text="LAST MESSAGE", bg=theme.BG, fg=theme.DIM, font=self.f_s).pack(side="left")
+            hrow.pack(fill="x", pady=(12, 4))
+            tk.Label(hrow, text="Last message", bg=theme.BG, fg=theme.DIM, font=self.f_s).pack(side="left")
             btn = self.icon_text(hrow, self.G("play"), "Read aloud", lambda: self.toggle_speak(r),
                     theme.ACCENT)
             halt = self.icon_text(hrow, self.G("stop"), "Stop", self.end_speaking, theme.SUB, pad=(0, 12))
@@ -191,7 +191,7 @@ class ViewsMixin:
             box = tk.Frame(sec, bg=theme.INSET)
             box.pack(fill="x")
             body = tk.Text(box, bg=theme.INSET, fg=theme.TEXT, font=self.f_n, wrap="word", relief="flat",
-                           borderwidth=0, highlightthickness=0, padx=10, pady=8, height=16,
+                           borderwidth=0, highlightthickness=0, padx=12, pady=8, height=16,
                            width=10, cursor="arrow", spacing1=1, spacing3=3,
                            selectbackground=theme.CARD_HI, insertwidth=0)
             bar = widgets.SlimScroll(box, body, int(9 * k))
@@ -235,7 +235,7 @@ class ViewsMixin:
         var.trace_add("write", lambda *a: self.drafts.__setitem__(sid, var.get()))
         entry = tk.Entry(box, textvariable=var, bg=theme.INSET, fg=theme.TEXT, relief="flat",
                          insertbackground=theme.TEXT, font=self.f_n)
-        entry.pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
+        entry.pack(side="left", fill="x", expand=True, ipady=6, padx=(0, 8))
         entry.bind("<Return>", lambda e: self.open_session(r, self.drafts.get(sid, "")))
         entry.bind("<Button-1>", lambda e: entry.focus_force())
         in_editor = r["entry"] == "claude-vscode"
@@ -245,8 +245,8 @@ class ViewsMixin:
         note, tone = "Sends your reply to this chat in VS Code and brings you back here.", theme.DIM
         if sent:
             sent["drawn"] = sent["state"]
-            note, tone = {"sending": ("Sending to VS Code...", theme.SUB),
-                          "sent": ("Sent.", theme.COLORS["done"]),
+            note, tone = {"sending": ("Sending to VS Code…", theme.SUB),
+                          "sent": ("Sent", theme.COLORS["done"]),
                           "pasted": ("Pasted into the chat in VS Code. Press Enter there to send it.", theme.SUB),
                           "unsure": ("Could not confirm that it was sent. Your text is still on the "
                                      "clipboard; look at the chat in VS Code.", theme.COLORS["needs"])}[sent["state"]]
@@ -258,5 +258,5 @@ class ViewsMixin:
                     "for you to send there.")
         tk.Label(sec, text=note,
                  bg=theme.BG, fg=tone, font=self.f_s, anchor="w", justify="left",
-                 wraplength=self.wrap(40)).pack(fill="x", pady=(3, 0))
+                 wraplength=self.wrap(40)).pack(fill="x", pady=(4, 0))
         return entry

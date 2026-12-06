@@ -33,8 +33,8 @@ class WindowMixin:
         self.f_t = ("Segoe UI Variable Display Semib", 11)
         self.f_b = ("Segoe UI Variable Text Semibold", 10)
         self.f_n = ("Segoe UI Variable Text", 9)
-        self.f_s = ("Segoe UI Variable Text", 8)
-        self.f_m = ("Cascadia Mono", 8)
+        self.f_s = ("Segoe UI Variable Text", 9)
+        self.f_m = ("Cascadia Mono", 9)
         fams = set(tkfont.families())
         fam = next((f for f in ("Segoe Fluent Icons", "Segoe MDL2 Assets") if f in fams), None)
         self.icon_set = 0 if fam else 1
@@ -178,11 +178,11 @@ class WindowMixin:
         if old is not None:
             old.destroy()
         self.dot = tk.Label(head, text="●", bg=theme.BG, fg=theme.ACCENT, font=self.f_s)
-        self.dot.pack(side="left", padx=(12, 4), pady=9)
+        self.dot.pack(side="left", padx=(12, 4), pady=8)
         self.title_lbl = tk.Label(head, text=config.APP_NAME, bg=theme.BG, fg=theme.TEXT, font=self.f_t)
         self.title_lbl.pack(side="left")
         self.count_lbl = tk.Label(head, text="", bg=theme.BG, fg=theme.SUB, font=self.f_b)
-        self.count_lbl.pack(side="left", padx=(6, 0))
+        self.count_lbl.pack(side="left", padx=(8, 0))
         self.minis = tk.Canvas(head, bg=theme.BG, highlightthickness=0, height=int(20 * self.scale), width=10)
         self.minis.pack(side="left", padx=8)
         self.icon(head, self.G("close"), self.quit, side="right", pad=(0, 8))
@@ -299,7 +299,7 @@ class WindowMixin:
 
     def icon(self, parent, text, cmd, side="left", pad=(2, 2), fg=None, bg=None, small=False):
         b = tk.Label(parent, text=text, bg=bg or theme.BG, fg=fg or theme.SUB,
-                     font=self.f_is if small else self.f_i, cursor="hand2", padx=6, pady=3)
+                     font=self.f_is if small else self.f_i, cursor="hand2", padx=6, pady=4)
         b.pack(side=side, padx=pad)
         b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
         b.bind("<Enter>", lambda e: b.config(fg=theme.TEXT))
@@ -324,8 +324,8 @@ class WindowMixin:
     def button(self, parent, text, cmd, primary=False, danger=False):
         bg = theme.ACCENT if primary else (theme.DANGER if danger else theme.CARD_HI)
         b = tk.Label(parent, text=text, bg=bg, fg=theme.ON_ACCENT if primary else ("#ffffff" if danger else theme.TEXT),
-                     font=self.f_b, padx=12, pady=3, cursor="hand2")
-        b.pack(side="left", padx=(0, 6))
+                     font=self.f_b, padx=12, pady=4, cursor="hand2")
+        b.pack(side="left", padx=(0, 8))
         b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
         return b
 
