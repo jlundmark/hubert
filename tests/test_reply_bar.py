@@ -109,7 +109,8 @@ def state(hub):
     hub.root.update()
     body = hub.msg_box[1]
     foot = hub.foot
-    entry = [w for w in foot.winfo_children()[1].winfo_children()[1].winfo_children() if isinstance(w, tk.Entry)][0]
+    row = foot.winfo_children()[1].winfo_children()[1]          # the rounded field holds the entry
+    entry = [w for box in row.winfo_children() for w in [box] + box.winfo_children() if isinstance(w, tk.Entry)][0]
     wy, wh = hub.root.winfo_rooty(), hub.root.winfo_height()
     asked = int(hub._geom.split("+")[2])      # where the window was told to be (the report of it can lag)
     return dict(height=int(body.cget("height")), content=hub.body.winfo_reqheight(), canvas=hub.canvas.winfo_height(),

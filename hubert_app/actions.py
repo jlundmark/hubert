@@ -100,12 +100,11 @@ class ActionsMixin:
     def press_enter(self, hwnd, sid):
         """Submit the pasted reply, but only if that chat is plainly the one in front."""
         with self.lock:
-            s = self.sessions.get(sid)
+            s, sessions = self.sessions.get(sid), list(self.sessions.values())
         held = win32.any_held(win32.MODIFIER_KEYS)
         ok = bool(s) and not held and win32.user32.GetForegroundWindow() == hwnd
         if ok:
-            title = win32.window_info(hwnd)[0]
-            ok = win32.tab_is(s["name"], win32.active_tab(title, s["base"]))
+            ok = win32.showing(s, win32.window_info(hwnd)[0], sessions)
         if not ok:      # stay in VS Code with the text pasted, as before
             if self.sending and self.sending["sid"] == sid:
                 self.sending.update(state="pasted", at=time.time())

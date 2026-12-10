@@ -127,7 +127,7 @@ class LayoutMixin:
             self._minis = minis
             self.minis.delete("all")
             mpx = int(16 * k)
-            step = mpx + int(3 * k)
+            step = mpx + int(4 * k)
             self.minis.config(width=max(10, step * min(len(rows), 7)))
             for i, r in enumerate(rows[:7]):
                 self.minis.create_image(i * step, int(2 * k), anchor="nw",
@@ -155,11 +155,11 @@ class LayoutMixin:
             entry = self.render_detail(sel)
         elif not rows:
             tk.Label(self.body, text="No Claude Code chats are open", bg=theme.BG, fg=theme.SUB,
-                     font=self.f_n, pady=18).pack(fill="x")
+                     font=self.f_n, pady=self.px(16)).pack(fill="x")
         else:
             for r in rows:
                 self.render_card(r)
-        tk.Frame(self.body, bg=theme.BG, height=int(6 * k)).pack()
+        tk.Frame(self.body, bg=theme.BG, height=int(4 * k)).pack()
         try:      # out of sight but really laid out, so the wrapped text can be measured
             self.body.place(x=0, y=-30000, width=self.W)
         except tk.TclError:
@@ -216,8 +216,11 @@ class LayoutMixin:
             body = self.msg_box[1]
             have = int(body.cget("height"))
             if body.winfo_width() > 50:
-                lines = body.count("1.0", "end", "displaylines")
-                want = max(2, min(16, lines[0] if lines else 16))
+                # by height, not by line count: headings and code lines are taller than plain ones
+                tall = body.count("1.0", "end", "update", "ypixels")
+                line = self.text_font().metrics("linespace") + 4     # with the box's line spacing
+                tall = tall[0] if isinstance(tall, tuple) else tall     # Tk gives either form
+                want = max(2, min(16, -(-tall // line) if tall else 16))
                 if want != have:
                     body.config(height=want)
                     self.body.update_idletasks()

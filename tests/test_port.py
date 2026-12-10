@@ -1,5 +1,5 @@
-"""The hook, the installer and the app each stand alone, so each carries the port number.
-They must agree."""
+"""The hook stands alone, so it carries its own copy of the port number. It must agree
+with the app's, which the installer uses too."""
 import os
 import sys
 

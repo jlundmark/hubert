@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import threading
-import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,10 +17,15 @@ def make_handler(hub):
             pass
 
         def do_POST(self):
+            if self.headers.get("Origin"):      # a web page; the hooks never send this
+                self.send_error(403)
+                return
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 d = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
+                d = {}
+            if not isinstance(d, dict):
                 d = {}
             out = {"ok": True}
             if self.path == "/permission":

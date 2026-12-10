@@ -22,47 +22,62 @@ class StateMixin:
         found, bases = {}, {}
         for p in glob.glob(os.path.join(config.SESSIONS_DIR, "*.json")):
             try:
-                with open(p, encoding="utf-8") as f:
-                    d = json.load(f)
-            except (OSError, ValueError):
+                s = self.read_session(p, bases)
+            except Exception:       # one chat that cannot be read must not stop the others
+                config.log_error()
                 continue
-            sid, pid = d.get("sessionId"), d.get("pid")
-            # chats a person is having on this PC right now: in VS Code, the Claude app or a terminal
-            entry = d.get("entrypoint")
-            if entry not in config.PLACES or d.get("spare") or d.get("kind", "interactive") != "interactive":
-                continue
-            if not sid or not pid or not win32.is_claude_process(pid, d.get("procStart")):
-                continue
-            cwd = d.get("cwd") or ""
-            if cwd not in bases:
-                bases[cwd] = transcripts.workspace_base(cwd)
-            with self.lock:
-                hint = (self.hook.get(sid) or {}).get("transcript")
-            tp = transcripts.transcript_path(sid, hint)
-            if not tp and d.get("status") != "busy":
-                continue  # a chat panel that was opened but never used
-            tx = transcripts.read_transcript(tp) if tp else transcripts.EMPTY_TX
-            hosts = ()
-            if entry == "cli":
-                key = (pid, d.get("procStart"))
-                if key not in self.host_cache:
-                    self.host_cache = {k: v for k, v in self.host_cache.items() if k[0] != pid}
-                    self.host_cache[key] = win32.host_processes(pid)
-                hosts = self.host_cache[key]
-            # the tab title VS Code shows; a name you typed yourself wins
-            name = d.get("name") if d.get("nameSource") == "user" else None
-            found[sid] = {
-                "sid": sid, "pid": pid, "cwd": cwd, "base": bases[cwd],
-                "name": name or tx["title"] or d.get("name") or bases[cwd], "entry": entry,
-                "hosts": hosts,
-                "status": d.get("status") or "idle", "waiting": d.get("waitingFor"),
-                "started": d.get("startedAt") or 0,
-                "proc_start": d.get("procStart"),
-                "at": d.get("statusUpdatedAt") or d.get("updatedAt") or d.get("startedAt") or 0,
-                "tx": tx,
-            }
+            if s:
+                found[s["sid"]] = s
         with self.lock:
             self.sessions = found
+            # events for chats that never showed up (or are long gone) are not kept
+            cutoff = time.time() - 60
+            self.hook = {sid: h for sid, h in self.hook.items() if sid in found or h["at"] > cutoff}
+
+    def read_session(self, path, bases):
+        """One open chat from its session file, or None if it is not one to show."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(d, dict):
+            return None
+        sid, pid = d.get("sessionId"), d.get("pid")
+        # chats a person is having on this PC right now: in VS Code, the Claude app or a terminal
+        entry = d.get("entrypoint")
+        if entry not in config.PLACES or d.get("spare") or d.get("kind", "interactive") != "interactive":
+            return None
+        if not sid or not pid or not win32.is_claude_process(pid, d.get("procStart")):
+            return None
+        cwd = d.get("cwd") or ""
+        if cwd not in bases:
+            bases[cwd] = transcripts.workspace_base(cwd)
+        with self.lock:
+            hint = (self.hook.get(sid) or {}).get("transcript")
+        tp = transcripts.transcript_path(sid, hint)
+        if not tp and d.get("status") != "busy":
+            return None  # a chat panel that was opened but never used
+        tx = transcripts.read_transcript(tp) if tp else transcripts.EMPTY_TX
+        hosts = ()
+        if entry == "cli":
+            key = (pid, d.get("procStart"))
+            if key not in self.host_cache:
+                self.host_cache = {k: v for k, v in self.host_cache.items() if k[0] != pid}
+                self.host_cache[key] = win32.host_processes(pid)
+            hosts = self.host_cache[key]
+        # the tab title VS Code shows; a name you typed yourself wins
+        name = d.get("name") if d.get("nameSource") == "user" else None
+        return {
+            "sid": sid, "pid": pid, "cwd": cwd, "base": bases[cwd],
+            "name": name or tx["title"] or d.get("name") or bases[cwd], "entry": entry,
+            "hosts": hosts,
+            "status": d.get("status") or "idle", "waiting": d.get("waitingFor"),
+            "started": d.get("startedAt") or 0,
+            "proc_start": d.get("procStart"),
+            "at": d.get("statusUpdatedAt") or d.get("updatedAt") or d.get("startedAt") or 0,
+            "tx": tx,
+        }
 
     # ---- hook events (HTTP threads) --------------------------------------
     def on_event(self, d):

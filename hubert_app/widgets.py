@@ -1,4 +1,5 @@
-"""Small Tk pieces: the markdown renderer and the slim scroll bar."""
+"""Small Tk pieces: the markdown renderer, the slim scroll bar and round corners."""
+import math
 import re
 import tkinter as tk
 
@@ -77,3 +78,54 @@ class SlimScroll(tk.Canvas):
     def jump(self, e):
         h = max(1, self.winfo_height())
         self.target.yview_moveto(max(0.0, e.y / h - (self.hi - self.lo) / 2))
+
+
+# ------------------------------------------------------------ round corners ---
+_corner_cache = {}
+
+
+def corner_images(r, inside, outside, border=None):
+    """Four small pictures (top left, top right, bottom left, bottom right) that turn the
+    square corners of a box into smooth round ones. `border` draws a one-pixel outline."""
+    key = (r, inside, outside, border)
+    images = _corner_cache.get(key)
+    if images is None:
+        rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+        fill, out, edge = rgb(inside), rgb(outside), rgb(border or inside)
+        n, grid = 3, []
+        for j in range(r):
+            row = []
+            for i in range(r):
+                total = [0, 0, 0]
+                for sj in range(n):
+                    for si in range(n):
+                        d = math.hypot(r - (i + (si + .5) / n), r - (j + (sj + .5) / n))
+                        c = out if d > r else edge if d > r - 1 else fill
+                        total = [total[q] + c[q] for q in range(3)]
+                row.append("#%02x%02x%02x" % tuple(v // (n * n) for v in total))
+            grid.append(row)
+        images = []
+        for flip_x, flip_y in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            img = tk.PhotoImage(width=r, height=r)
+            rows = grid[::-1] if flip_y else grid
+            img.put(" ".join("{" + " ".join(row[::-1] if flip_x else row) + "}" for row in rows))
+            images.append(img)
+        images = _corner_cache[key] = tuple(images)
+    return images
+
+
+def round_corners(w, r, inside, outside, border=None):
+    """Round the corners of a box of colour `inside` that sits on `outside`. Call it after
+    the box's contents are in place, so the corners lie on top; call it again to recolour."""
+    images = corner_images(r, inside, outside, border)
+    labels = getattr(w, "corners", None)
+    if labels is None:
+        labels = w.corners = []
+        for relx, rely, anchor in ((0, 0, "nw"), (1, 0, "ne"), (0, 1, "sw"), (1, 1, "se")):
+            c = tk.Label(w, bd=0, padx=0, pady=0, highlightthickness=0)
+            c.place(relx=relx, rely=rely, anchor=anchor, bordermode="outside")
+            c.bindtags((str(w),) + c.bindtags())     # a click on a corner is a click on the box
+            labels.append(c)
+    for c, img in zip(labels, images):
+        c.config(image=img, bg=outside)
+        c.lift()

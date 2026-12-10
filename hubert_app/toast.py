@@ -55,12 +55,12 @@ class ToastMixin:
         card.pack(fill="both", expand=True, padx=1, pady=1)
         face = tk.Label(card, bg=theme.CARD, bd=0,   # the size the list uses, so it is ready-made
                         image=mascot.bot_image(r["color"], r["state"], int(40 * s * 1.05), theme.CARD))
-        face.pack(side="left", anchor="n", padx=(px(12), px(10)), pady=px(12))
+        face.pack(side="left", anchor="n", padx=(px(12), px(8)), pady=px(12))
         close = tk.Label(card, text=self.G("close"), font=self.f_is, fg=theme.DIM, bg=theme.CARD,
                 cursor="hand2")
         close.pack(side="right", anchor="n", padx=px(8), pady=px(8))
         text = tk.Frame(card, bg=theme.CARD)
-        text.pack(side="left", fill="both", expand=True, pady=px(10))
+        text.pack(side="left", fill="both", expand=True, pady=px(12))
         wrap = px(230)
         head = "Needs you" if r["state"] == "needs" else "Finished"
         if more > 0:
@@ -95,7 +95,7 @@ class ToastMixin:
                 wintypes.HWND(hwnd), 33, ctypes.byref(ctypes.c_int(2)), 4)
         except Exception:
             pass
-        win.geometry("%dx%d+%d+%d" % (width, height, x, y + px(10)))
+        win.geometry("%dx%d+%d+%d" % (width, height, x, y + px(8)))
         win.deiconify()
         win.lift()
 
@@ -137,7 +137,7 @@ class ToastMixin:
             t["alpha"] = max(0.0, t["alpha"] - step) if t["closing"] else min(1.0, t["alpha"] + step)
             try:
                 t["win"].attributes("-alpha", t["alpha"])
-                rise = int(10 * self.scale * (1.0 - t["alpha"]))
+                rise = int(8 * self.scale * (1.0 - t["alpha"]))
                 t["win"].geometry("+%d+%d" % (t["x"], t["y"] + rise))
             except tk.TclError:
                 self.toast = None

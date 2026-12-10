@@ -181,6 +181,7 @@ Windows voice is used instead and there is no highlighting.
 | `install.py` | Installer and uninstaller (`--hooks`, `--uninstall`) |
 | `Install Hubert.cmd`, `Uninstall Hubert.cmd` | Double-click wrappers. The installer finds or installs Python |
 | `README.txt` | Short instructions that travel with the installer |
+| `docsecord_demo.py` | Records `docs\demo.gif` again after a visual change (needs Pillow) |
 
 Installed copy and settings live in `%USERPROFILE%\.hubert`:
 
@@ -191,6 +192,7 @@ Installed copy and settings live in `%USERPROFILE%\.hubert`:
 | `tray_*.ico` | Taskbar icons, generated at start |
 | `speak.txt`, `speak.txt.playing` | The message being read and its progress |
 | `speak.log` | Written only if Read aloud hits an error |
+| `hubert.log` | Written only if the window hits an error; each different error once |
 
 The folder is in the user profile rather than `AppData` on purpose: apps installed
 from the Microsoft Store get a private copy of `AppData`, which would hide these files
@@ -220,7 +222,8 @@ pythonw hubert.py
 ```
 
 The window works without the hooks; it then shows working, idle and finished states
-only. Set `HUBERT_DEBUG=1` and run with `python` to print errors to the console.
+only. Errors go into `%USERPROFILE%\.hubert\hubert.log`; set `HUBERT_DEBUG=1` and run
+with `python` to print them to the console as well.
 
 To test changes against the installed hooks, run `python install.py`, which copies the
 files to `%USERPROFILE%\.hubert` and restarts Hubert. It leaves `settings.json` alone,
@@ -252,9 +255,10 @@ puts in its own folder.
 | `window`, `layout`, `views`, `toast` | Building the window, the redraw loop and sizing, the list and chat views, the pop-up |
 | `voice`, `actions` | Read aloud controls; opening, replying to and ending a chat |
 
-`hubert_hook.py`, `hubert_speak.py` and `install.py` each run as their own process and
-stand alone on purpose: the hook starts on every tool call, so it imports as little as
-possible.
+`hubert_hook.py`, `hubert_speak.py` and `install.py` each run as their own process. The
+hook and the reader stand alone on purpose: the hook starts on every tool call, so it
+imports as little as possible. The installer borrows the shortcut and process helpers
+from `hubert_app`, which always sits beside it.
 
 ### Checks
 

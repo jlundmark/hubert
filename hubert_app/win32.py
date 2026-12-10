@@ -2,6 +2,7 @@
 import contextlib
 import ctypes
 import os
+import re
 import subprocess
 from ctypes import wintypes
 
@@ -113,6 +114,29 @@ def is_claude_process(pid, proc_start):
             return False
         created = _created(handle)
         return created is not None and str(created) == str(proc_start)
+
+
+def running_since(pid):
+    """When a process that is still running was created (Windows file time), or None."""
+    with _process(pid) as handle:
+        return _created(handle) if handle and _running(handle) else None
+
+
+def ps_quoted(text):
+    """A PowerShell single-quoted string."""
+    for mark in "'‘’‚‛":   # PowerShell treats curly quotes as quotes too
+        text = text.replace(mark, mark * 2)
+    return "'" + text + "'"
+
+
+def shortcut_script(lnk, program, script, folder, icon):
+    """The PowerShell command that saves a shortcut running `program "script"`."""
+    q = ps_quoted
+    return ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s);"
+            "$s.TargetPath=%s;$s.Arguments=%s;$s.WorkingDirectory=%s;"
+            "$s.Description='Hubert, the VS Code and Claude hub';%s$s.Save()"
+            % (q(lnk), q(program), q('"%s"' % script), q(folder),
+               "$s.IconLocation=%s;" % q(icon + ",0") if os.path.exists(icon) else ""))
 
 
 def process_started(pid):
@@ -233,14 +257,21 @@ def window_info(hwnd):
         return title.value, _exe_name(handle) if handle else ""
 
 
+def names_folder(title, base):
+    """Does an editor's title bar name that folder? As a whole part of the title
+    ("x - api - Visual Studio Code", "api [WSL: Ubuntu]"), not as a piece of a longer name."""
+    return bool(base) and re.search(
+        r"(^|\s-\s|\]\s)%s($|\s-\s|\s[\[(])" % re.escape(base.lower()), title.lower()) is not None
+
+
 def is_host_window(title, exe, s, pid=0):
     """Is this top-level window the place where that session lives?"""
-    t, entry = title.lower(), s["entry"]
+    entry = s["entry"]
     if entry == "claude-desktop":
-        return exe == "claude.exe" and bool(t)
+        return exe == "claude.exe" and bool(title)
     if entry == "cli":              # the terminal (or editor) the chat was started from
-        return pid in s.get("hosts", ()) and (exe not in EDITORS or s["base"].lower() in t)
-    return exe in EDITORS and s["base"].lower() in t
+        return pid in s.get("hosts", ()) and (exe not in EDITORS or names_folder(title, s["base"]))
+    return exe in EDITORS and names_folder(title, s["base"])
 
 
 def find_window(s):
@@ -272,18 +303,35 @@ def active_tab(title, base):
     return low[:i].strip(" .\u2026\u25cf") if i > 0 else ""
 
 
-def tab_is(name, tab):
+def tab_match(name, tab):
+    """How many characters of a tab's name fit that chat's name; 0 if it is not its tab."""
     n = name.lower().strip()
-    return len(tab) >= 3 and (n.startswith(tab) or tab.startswith(n))
+    if len(tab) < 3 or not (n.startswith(tab) or tab.startswith(n)):
+        return 0
+    return min(len(n), len(tab)) + (n == tab)       # the exact name beats a longer one cut short
+
+
+def tab_is(name, tab):
+    return tab_match(name, tab) > 0
+
+
+def showing(s, title, sessions):
+    """Is that chat's own tab the one its VS Code window shows? When two chats' names
+    start alike ("Fix login", "Fix login tests") the tab belongs to the closer match."""
+    tab = active_tab(title, s["base"])
+    mine = tab_match(s["name"], tab)
+    return mine > 0 and not any(
+        o["sid"] != s["sid"] and o["entry"] == "claude-vscode" and o["base"] == s["base"]
+        and tab_match(o["name"], tab) > mine for o in sessions)
 
 
 def looking_at(s, title, sessions):
     """With that chat's VS Code window in front: are you looking at that chat?
     Yes if its tab is the one showing; no if another chat's tab is; otherwise (a file is
     showing, the chat may sit beside it) assume yes, as before."""
-    tab = active_tab(title, s["base"])
-    if tab_is(s["name"], tab):
+    if showing(s, title, sessions):
         return True
+    tab = active_tab(title, s["base"])
     return not any(o["sid"] != s["sid"] and o["entry"] == "claude-vscode" and o["base"] == s["base"]
                    and tab_is(o["name"], tab) for o in sessions)
 

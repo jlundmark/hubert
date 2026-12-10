@@ -11,7 +11,7 @@ import tkinter.font as tkfont
 import winsound
 from ctypes import wintypes
 
-from . import config, mascot, theme, tray, win32
+from . import config, mascot, theme, tray, widgets, win32
 
 
 class WindowMixin:
@@ -164,6 +164,10 @@ class WindowMixin:
         self.build_header()
         self.dirty()
 
+    def px(self, n):
+        """A length in pixels at this screen's scaling, so spacing grows with the text."""
+        return int(n * self.scale)
+
     def G(self, name):
         return theme.ICONS[name][self.icon_set]
 
@@ -178,13 +182,13 @@ class WindowMixin:
         if old is not None:
             old.destroy()
         self.dot = tk.Label(head, text="●", bg=theme.BG, fg=theme.ACCENT, font=self.f_s)
-        self.dot.pack(side="left", padx=(12, 4), pady=8)
+        self.dot.pack(side="left", padx=(self.px(12), self.px(4)), pady=self.px(8))
         self.title_lbl = tk.Label(head, text=config.APP_NAME, bg=theme.BG, fg=theme.TEXT, font=self.f_t)
         self.title_lbl.pack(side="left")
         self.count_lbl = tk.Label(head, text="", bg=theme.BG, fg=theme.SUB, font=self.f_b)
-        self.count_lbl.pack(side="left", padx=(8, 0))
+        self.count_lbl.pack(side="left", padx=(self.px(8), 0))
         self.minis = tk.Canvas(head, bg=theme.BG, highlightthickness=0, height=int(20 * self.scale), width=10)
-        self.minis.pack(side="left", padx=8)
+        self.minis.pack(side="left", padx=self.px(8))
         self.icon(head, self.G("close"), self.quit, side="right", pad=(0, 8))
         self.col_lbl = self.icon(head, self.G("up"), self.toggle_collapse, side="right", pad=(0, 0))
         self.icon(head, self.G("gear"), self.settings_menu, side="right", pad=(0, 0))
@@ -236,14 +240,8 @@ class WindowMixin:
         pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
         if not os.path.exists(pyw):
             pyw = sys.executable
-        script = config.LAUNCHER
-        q = lambda text: "'" + text.replace("'", "''").replace("\u2018", "\u2018\u2018").replace(
-            "\u2019", "\u2019\u2019") + "'"
-        icon = config.ICON_PATH
-        make = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s);"
-                "$s.TargetPath=%s;$s.Arguments=%s;$s.WorkingDirectory=%s;%s$s.Save()"
-                % (q(config.STARTUP_LNK), q(pyw), q('"%s"' % script), q(config.APP_DIR),
-                   "$s.IconLocation=%s;" % q(icon + ",0") if os.path.exists(icon) else ""))
+        make = win32.shortcut_script(config.STARTUP_LNK, pyw, config.LAUNCHER, config.APP_DIR,
+                                     config.ICON_PATH)
         try:      # takes a moment, so not on the window's own thread
             threading.Thread(target=lambda: subprocess.run(
                 ["powershell", "-NoProfile", "-Command", make],
@@ -299,8 +297,8 @@ class WindowMixin:
 
     def icon(self, parent, text, cmd, side="left", pad=(2, 2), fg=None, bg=None, small=False):
         b = tk.Label(parent, text=text, bg=bg or theme.BG, fg=fg or theme.SUB,
-                     font=self.f_is if small else self.f_i, cursor="hand2", padx=6, pady=4)
-        b.pack(side=side, padx=pad)
+                     font=self.f_is if small else self.f_i, cursor="hand2", padx=self.px(6), pady=self.px(4))
+        b.pack(side=side, padx=(self.px(pad[0]), self.px(pad[1])))
         b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
         b.bind("<Enter>", lambda e: b.config(fg=theme.TEXT))
         b.bind("<Leave>", lambda e: b.config(fg=fg or theme.SUB))
@@ -309,11 +307,11 @@ class WindowMixin:
     def icon_text(self, parent, glyph, text, cmd, fg, side="right", pad=(0, 0)):
         """A small clickable icon + caption."""
         f = tk.Frame(parent, bg=theme.BG, cursor="hand2")
-        f.pack(side=side, padx=pad)
+        f.pack(side=side, padx=(self.px(pad[0]), self.px(pad[1])))
         parts = [f]
         parts.append(tk.Label(f, text=glyph, bg=theme.BG, fg=fg, font=self.f_is))
         if glyph:
-            parts[-1].pack(side="left", padx=(0, 4))
+            parts[-1].pack(side="left", padx=(0, self.px(4)))
         parts.append(tk.Label(f, text=text, bg=theme.BG, fg=fg, font=self.f_s))
         parts[-1].pack(side="left")
         for w in parts:
@@ -323,10 +321,20 @@ class WindowMixin:
 
     def button(self, parent, text, cmd, primary=False, danger=False):
         bg = theme.ACCENT if primary else (theme.DANGER if danger else theme.CARD_HI)
-        b = tk.Label(parent, text=text, bg=bg, fg=theme.ON_ACCENT if primary else ("#ffffff" if danger else theme.TEXT),
-                     font=self.f_b, padx=12, pady=4, cursor="hand2")
-        b.pack(side="left", padx=(0, 8))
+        fg = theme.ON_ACCENT if primary else ("#ffffff" if danger else theme.TEXT)
+        b = tk.Label(parent, text=text, bg=bg, fg=fg, font=self.f_b, padx=self.px(12), pady=self.px(4),
+                     cursor="hand2")
+        b.pack(side="left", padx=(0, self.px(8)))
+        outside = parent.cget("bg")
+
+        def paint(color):
+            b.config(bg=color)
+            widgets.round_corners(b, self.px(6), color, outside)
+
+        paint(bg)
         b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
+        b.bind("<Enter>", lambda e: paint(theme.mix(bg, fg, .12)))      # a small step toward the text colour
+        b.bind("<Leave>", lambda e: paint(bg))
         return b
 
     def drag_start(self, e):

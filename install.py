@@ -16,6 +16,8 @@ import sys
 import time
 import winreg
 
+from hubert_app import config, win32      # the program sits beside this file
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
 # In the user profile rather than AppData, so every program sees the same files
@@ -36,9 +38,10 @@ HOOK = os.path.join(DEST, HOOK_NAME)
 FILES = ("hubert.py", HOOK_NAME, "hubert_speak.py", "install.py", ICON_NAME)
 PACKAGE = "hubert_app"    # the program itself; hubert.py only starts it
 EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"]
-PORT = 47821
+PORT = config.PORT
+# a fixed, tried version: an install never picks up a release nobody here has run
+VOICE_PACKAGE = "edge-tts==7.4.2"
 RETIRED = "retired.txt"   # marks a folder that only holds a stand-in hook
-NO_WINDOW = 0x08000000
 
 # Leftovers from before the app was called Hubert. Only used to tidy up an older install.
 LEGACY_DIRS = [os.path.join(HOME, ".agent-hub")]
@@ -55,14 +58,10 @@ LEGACY = re.compile(r"(\.agent-hub|AgentHub)[\\/]+hub_hook\.py", re.I)
 
 def powershell(command):
     return subprocess.run(["powershell", "-NoProfile", "-Command", command],
-                          capture_output=True, text=True, creationflags=NO_WINDOW)
+                          capture_output=True, text=True, creationflags=win32.CREATE_NO_WINDOW)
 
 
-def quoted(text):
-    """A PowerShell single-quoted string."""
-    for mark in "'\u2018\u2019\u201a\u201b":   # PowerShell treats curly quotes as quotes too
-        text = text.replace(mark, mark * 2)
-    return "'" + text + "'"
+quoted = win32.ps_quoted
 
 
 # ---------------------------------------------------------------- settings.json
@@ -171,14 +170,6 @@ def chat_starts():
     to some other program, is left out."""
     if not os.path.isdir(SESSIONS):
         return None
-    import ctypes
-    from ctypes import wintypes
-    k32 = ctypes.windll.kernel32
-    k32.OpenProcess.restype = wintypes.HANDLE
-    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-    k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
-    k32.CloseHandle.argtypes = [wintypes.HANDLE]
     starts = []
     for path in glob.glob(os.path.join(glob.escape(SESSIONS), "*.json")):
         try:
@@ -190,21 +181,10 @@ def chat_starts():
             continue
         if not 0 < pid < 2 ** 32:
             continue
-        h = k32.OpenProcess(0x1000, False, pid)
-        if not h:
-            continue
-        try:
-            code = wintypes.DWORD()
-            t = [wintypes.FILETIME() for _ in range(4)]
-            if (not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value != 259
-                    or not k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t])):
-                continue
-            created = (t[0].dwHighDateTime << 32) | t[0].dwLowDateTime
-            if recorded and recorded != str(created):
-                continue   # that process id has been reused by something else
-            starts.append(created // 10000000 - 11644473600)
-        finally:
-            k32.CloseHandle(h)
+        created = win32.running_since(pid)
+        if created is None or (recorded and recorded != str(created)):
+            continue   # gone, or that process id has been reused by something else
+        starts.append(created // 10000000 - 11644473600)
     return starts
 
 
@@ -341,7 +321,7 @@ def download_voice(lib):
     shutil.rmtree(new, ignore_errors=True)
     print("Setting up the natural read-aloud voice...")
     r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet",
-                        "--disable-pip-version-check", "--target", new, "edge-tts"])
+                        "--disable-pip-version-check", "--target", new, VOICE_PACKAGE])
     if r.returncode != 0 or not os.path.isdir(os.path.join(new, "edge_tts")):
         shutil.rmtree(new, ignore_errors=True)
         print("Could not set up the natural voice (no internet?). Read aloud will use "
@@ -388,13 +368,8 @@ def swap_voice(lib, new):
 
 def make_shortcut(lnk=None):
     lnk = lnk or LNK
-    target = os.path.join(DEST, "hubert.py")
-    icon = os.path.join(DEST, ICON_NAME)
-    r = powershell("$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s);"
-                   "$s.TargetPath=%s;$s.Arguments=%s;$s.WorkingDirectory=%s;"
-                   "$s.Description='Hubert, the VS Code and Claude hub';%s$s.Save()"
-                   % (quoted(lnk), quoted(PYW), quoted('"%s"' % target), quoted(DEST),
-                      "$s.IconLocation=%s;" % quoted(icon + ",0") if os.path.exists(icon) else ""))
+    r = powershell(win32.shortcut_script(lnk, PYW, os.path.join(DEST, "hubert.py"), DEST,
+                                         os.path.join(DEST, ICON_NAME)))
     return r.returncode == 0 and os.path.exists(lnk)
 
 
@@ -440,11 +415,14 @@ def copy_files():
     a newer version no longer has does not linger."""
     if os.path.abspath(HERE) == os.path.abspath(DEST):
         return
-    package, new = os.path.join(DEST, PACKAGE), os.path.join(DEST, PACKAGE + ".new")
+    package, new, old = (os.path.join(DEST, PACKAGE + end) for end in ("", ".new", ".old"))
     shutil.rmtree(new, ignore_errors=True)
+    shutil.rmtree(old, ignore_errors=True)
     shutil.copytree(os.path.join(HERE, PACKAGE), new, ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.rmtree(package, ignore_errors=True)
+    if os.path.isdir(package):
+        os.rename(package, old)     # fails as a whole if a file is in use: nothing is half-removed
     os.rename(new, package)
+    shutil.rmtree(old, ignore_errors=True)
     for name in FILES:
         shutil.copy2(os.path.join(HERE, name), os.path.join(DEST, name))
 
