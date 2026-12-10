@@ -115,7 +115,10 @@ def state(hub):
 
 def a(hub):
     st = state(hub)
-    check("short message gets a box just its size", st["height"] == st["lines"] and st["height"] < 16, st)
+    # just its size: the last line shows, and no more than a heading's extra height is spare
+    body = hub.msg_box[1]
+    check("short message gets a box just its size", st["lines"] <= st["height"] <= st["lines"] + 1
+          and st["height"] < 16 and body.yview() == (0.0, 1.0), (st, body.yview()))
     check("everything fits without scrolling", st["canvas"] >= st["content"], st)
     S["r"]["tx"]["text"] = LONG
     globals()["MSG"] = LONG

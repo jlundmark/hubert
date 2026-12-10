@@ -1,8 +1,9 @@
 """Where things live, and the few settings every part of Hubert shares."""
 import os
+import time
 import traceback
 
-PORT = 47821      # the hooks post here; hubert_hook.py and install.py carry the same number
+PORT = 47821      # the hooks post here; hubert_hook.py carries the same number
 HOME = os.path.expanduser("~")
 SESSIONS_DIR = os.path.join(HOME, ".claude", "sessions")
 PROJECTS_DIR = os.path.join(HOME, ".claude", "projects")
@@ -33,8 +34,25 @@ INSTALLER = os.path.join(APP_DIR, "install.py")
 ICON_PATH = os.path.join(APP_DIR, "hubert.ico")
 
 
+LOG_PATH = os.path.join(CONFIG_DIR, "hubert.log")
+LOG_LIMIT = 200_000     # bytes; the log starts over past this
+_last_error = None
+
+
 def log_error():
-    """Called from an except block that must not stop the app: prints the error when
-    HUBERT_DEBUG is set (run with python, not pythonw, to see it) and is silent otherwise."""
+    """Called from an except block that must not stop the app. The error goes into
+    hubert.log (once, however often it repeats) and is printed when HUBERT_DEBUG is set."""
+    global _last_error
+    text = traceback.format_exc()
     if os.environ.get("HUBERT_DEBUG"):
-        traceback.print_exc()
+        print(text, end="")
+    if text == _last_error:
+        return
+    _last_error = text
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        big = os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > LOG_LIMIT
+        with open(LOG_PATH, "w" if big else "a", encoding="utf-8") as f:
+            print(time.strftime("%Y-%m-%d %H:%M:%S"), text, file=f)
+    except OSError:
+        pass

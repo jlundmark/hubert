@@ -138,7 +138,7 @@ class VoiceMixin:
                 glyph.config(text=self.G(g), fg=fg)
             if stop != bool(halt.winfo_manager()):
                 if stop:
-                    halt.pack(side="right", padx=(0, 12), after=btn)
+                    halt.pack(side="right", padx=(0, self.px(12)), after=btn)
                 else:
                     halt.pack_forget()
         except (AttributeError, TypeError, ValueError, IndexError, tk.TclError):
