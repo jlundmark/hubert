@@ -41,15 +41,21 @@ box = tk.Entry(code, width=40)
 box.pack()
 got = []
 box.bind("<Return>", lambda e: got.append(box.get()))
+other = tk.Toplevel(root)           # plays whatever else you were working in
+other.geometry("200x60+80+200")
+other_box = tk.Entry(other)
+other_box.pack()
 root.update()
 win32.user32.GetParent.restype = win32.wintypes.HWND
 win32.user32.GetParent.argtypes = [win32.wintypes.HWND]
 code_hwnd, my_hwnd = win32.user32.GetParent(code.winfo_id()), win32.user32.GetParent(root.winfo_id())
+other_hwnd = win32.user32.GetParent(other.winfo_id())
 
 hub = app.Hub.__new__(app.Hub)
 hub.root, hub.lock, hub.my_hwnd = root, threading.Lock(), my_hwnd
 hub.unseen, hub.drafts, hub.sending, hub.refocus, hub.shown_at = set(), {}, None, False, 0
 hub.dirty = lambda: None
+hub.mail, hub.handles, hub.exchanges, hub.notes, hub.failed = [], {}, {}, {}, set()
 chat = dict(sid="s1", name="Fix the invoice export bug", base="proj", entry="claude-vscode", status="idle", at=0)
 hub.sessions = {"s1": chat, "s2": dict(chat, sid="s2", name="Another chat")}
 opened = []
@@ -125,6 +131,22 @@ def check4():
     check("marked unsure and the text is given back", hub.sending["state"] == "unsure" and hub.drafts.get("s1") == "fourth",
           (hub.sending, hub.drafts))
     check("text is on the clipboard", root.clipboard_get() == "fourth")
+    # a message from another chat: pasted and sent, your draft and reply bar untouched, and you
+    # are put back in the window you were using
+    box.delete(0, "end")
+    code.title("Fix the invoice export b… - proj - Visual Studio Code")
+    win32.activate = lambda h: front(code, box)
+    hub.sending, hub.drafts["s1"] = None, "my own draft"
+    front(other, other_box)
+    app.Hub.paste_mail(hub, chat, "[Message from chat @plan] hello")
+    root.after(3300, check5)
+
+
+def check5():
+    check("mail pasted and submitted", got == ["[Message from chat @plan] hello"], (got, box.get()))
+    check("mail leaves your draft and reply bar alone", hub.drafts.get("s1") == "my own draft" and hub.sending is None,
+          (hub.drafts, hub.sending))
+    check("back in the window you were using", win32.user32.GetForegroundWindow() == other_hwnd)
     print("ALL OK" if all(out) else "FAILED", flush=True)
     os._exit(0 if all(out) else 1)
 

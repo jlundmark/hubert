@@ -62,6 +62,7 @@ class _Reader:
     def __init__(self):
         self.offset, self.key, self.result = 0, None, EMPTY_TX
         self.title = self.text = ""
+        self.named = False      # you named the chat yourself
         self.pending, self.acts, self.tasks = {}, [], []     # tool calls with no result yet
         self.creating, self.counter = {}, 0                  # TaskCreate calls awaiting their id
 
@@ -72,11 +73,13 @@ class _Reader:
 
     def feed(self, e):
         """Take in one line of the transcript."""
+        # Claude Code writes its own title again after yours, so a name you gave it always wins
         if e.get("type") == "ai-title" and e.get("aiTitle"):
-            self.title = e["aiTitle"]
+            if not self.named:
+                self.title = e["aiTitle"]
             return
         if e.get("type") == "custom-title" and e.get("customTitle"):
-            self.title = e["customTitle"]
+            self.title, self.named = e["customTitle"], True
             return
         if e.get("isSidechain"):
             return

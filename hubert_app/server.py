@@ -1,9 +1,13 @@
 """The local listener the hooks talk to, and the program's entry point."""
+import faulthandler
 import json
 import os
+import select
+import socket
 import subprocess
 import sys
 import threading
+import traceback
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,6 +19,15 @@ def make_handler(hub):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def hung_up(self):
+            """Has the client closed its end? (It sends nothing more while it waits.)"""
+            try:
+                if not select.select([self.connection], [], [], 0)[0]:
+                    return False
+                return not self.connection.recv(1, socket.MSG_PEEK)
+            except OSError:
+                return True
 
         def do_POST(self):
             if self.headers.get("Origin"):      # a web page; the hooks never send this
@@ -33,7 +46,9 @@ def make_handler(hub):
             elif self.path == "/question":
                 out = {"decision": hub.on_hold(d, "ask")}
             elif self.path == "/event":
-                hub.on_event(d)
+                out = hub.on_event(d) or out
+            elif self.path == "/send":
+                out = hub.on_send(d, self.hung_up)       # waits for the other chat's reply
             elif self.path == "/show":
                 hub.show_req = True
             body = json.dumps(out).encode()
@@ -49,7 +64,27 @@ def make_handler(hub):
     return H
 
 
+def keep_a_record():
+    """Make an unexpected end of Hubert leave a trace in hubert.log: uncaught errors on any
+    thread, and a native crash (faulthandler). Only under pythonw, which has no console:
+    run from a console, errors print there as usual."""
+    config.log_line("Hubert started (pid %d, %s)" % (os.getpid(), config.APP_DIR))
+    if sys.stderr is not None:
+        return None
+    try:
+        log = open(config.log_path(), "a", encoding="utf-8", buffering=1)   # kept open for faulthandler
+    except OSError:
+        return None
+    faulthandler.enable(file=log)
+    sys.stderr = sys.stdout = log
+    sys.excepthook = lambda t, v, tb: config.log_error("".join(traceback.format_exception(t, v, tb)))
+    threading.excepthook = lambda a: config.log_error(
+        "".join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback)))
+    return log
+
+
 def main():
+    log = keep_a_record()
     hub = app.Hub()
     try:
         ThreadingHTTPServer.daemon_threads = True
@@ -61,6 +96,7 @@ def main():
             urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=1)
         except Exception:
             pass
+        config.log_line("Hubert was already running; this copy stops")
         return
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     if os.path.exists(config.INSTALLER):   # clear out stand-in files an update left for open chats
@@ -71,5 +107,12 @@ def main():
             pass
     threading.Thread(target=hub.poll_loop, daemon=True).start()
     hub.build_ui()
+    if log:     # errors in Tk callbacks, which would otherwise print to a missing console
+        hub.root.report_callback_exception = lambda *a: config.log_error()
     hub.root.after(1500, hub.warm_toast)
-    hub.root.mainloop()
+    try:
+        hub.root.mainloop()
+    finally:
+        config.log_line("Hubert stopped: its window closed")
+        if log:
+            log.close()

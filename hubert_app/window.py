@@ -25,6 +25,7 @@ class WindowMixin:
         root.title(config.APP_NAME)
         root.overrideredirect(True)          # borderless tool window: shows on every desktop
         root.attributes("-topmost", True)
+        root.protocol("WM_DELETE_WINDOW", self.quit)     # a close request hides or quits on purpose
         self.theme = self.wanted_theme()
         theme.apply_theme(self.theme)
         root.configure(bg=theme.BG)
@@ -359,6 +360,7 @@ class WindowMixin:
             self.really_quit()
 
     def really_quit(self):
+        config.log_line("Hubert stopped: Quit")
         self.save_cfg()
         if self.tray:
             self.tray.remove()

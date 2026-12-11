@@ -11,6 +11,8 @@ from hubert_app import app, config, server, theme, win32
 look = sys.argv[1] if len(sys.argv) > 1 else "dark"
 config.PORT = 47899                       # leave the installed copy alone
 app.Hub.save_cfg = lambda self: None
+import tempfile
+config.CONFIG_DIR = tempfile.mkdtemp(prefix="hubert-test-")     # its log, not yours
 orig = app.Hub.__init__
 
 

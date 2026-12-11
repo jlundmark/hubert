@@ -30,6 +30,10 @@ class LayoutMixin:
         self.root.after(500, self.tick)
 
     def tick_inner(self):
+        sid, self.show_sid = self.show_sid, None
+        typing = sid and isinstance(self.root.focus_get(), tk.Entry) and self.drafts.get(self.selected)
+        if sid and self.selected not in (None, sid) and not typing:
+            self.select(sid)        # another chat's view would hide its new card
         if self.show_req:
             self.show_req = False
             if self.tray_mode():
@@ -44,7 +48,7 @@ class LayoutMixin:
         # You switched to the window yourself: hand the prompt back to it.
         for p in pending:
             s = sessions.get(p["sid"])
-            if s and time.time() - p["at"] > 1.5 and self.host_in_front(s):
+            if s and p["type"] != "send" and time.time() - p["at"] > 1.5 and self.host_in_front(s):
                 self.decide(p, "pass")
         sent = self.sending
         if sent:
@@ -66,6 +70,7 @@ class LayoutMixin:
             self.restyle()
         if self.speaker and self.speaker[1].poll() is not None:
             self.speaker, self.speak_paused = None, None
+        self.mail_tick()
         rows = self.compute()
         if self.tray:
             n = {}
@@ -108,14 +113,14 @@ class LayoutMixin:
             self.selected = None
         sig = (self.cfg["collapsed"], self.selected, self.confirm_end,
                self.cfg.get("voice"), tuple(
-            (r["sid"], r["state"], r["name"], r["line"], r["color"], r["tx"]["text"][:600],
+            (r["sid"], r["state"], r["name"], r.get("handle"), r["line"], r["color"], r["tx"]["text"][:600],
              json.dumps([r["tx"]["tasks"], r["tx"]["activity"]]),
              r["pend"] and (r["pend"]["id"], json.dumps(r["pend"]["picks"]))) for r in rows))
         if sig != self.sig:
             self.sig = sig
             self.render(rows)
-        if not getattr(self, "menu_showing", False):
-            self.root.attributes("-topmost", True)   # (re-raising now would cover an open menu)
+        if not getattr(self, "menu_showing", False) and self.tag_pop is None:
+            self.root.attributes("-topmost", True)   # (re-raising now would cover an open menu or @ list)
 
     # ---- drawing ----------------------------------------------------------
     def render(self, rows):
@@ -182,6 +187,9 @@ class LayoutMixin:
             self.refocus = False
             entry.focus_force()
             entry.icursor("end")
+            if self.tag_reopen:
+                entry.after_idle(entry.resuggest)
+        self.tag_reopen = False     # used once, by the redraw that closed the @ list
 
     def text_font(self):
         """The message font as an object that can be measured."""

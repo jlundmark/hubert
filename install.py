@@ -35,9 +35,11 @@ ICON_NAME = "hubert.ico"
 PYW = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
 HOOK_NAME = "hubert_hook.py"
 HOOK = os.path.join(DEST, HOOK_NAME)
-FILES = ("hubert.py", HOOK_NAME, "hubert_speak.py", "install.py", ICON_NAME)
+FILES = ("hubert.py", HOOK_NAME, "hubert_speak.py", "hubert_send.py", "install.py", ICON_NAME)
 PACKAGE = "hubert_app"    # the program itself; hubert.py only starts it
-EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"]
+EVENTS = ["SessionStart", "PostToolUse", "Notification", "SessionEnd"]   # async: Claude does not wait
+# quick and synchronous: their answer can carry a message to or from another chat
+QUICK = ["UserPromptSubmit", "Stop"]
 PORT = config.PORT
 # a fixed, tried version: an install never picks up a release nobody here has run
 VOICE_PACKAGE = "edge-tts==7.4.2"
@@ -106,7 +108,7 @@ def has_legacy_hooks():
 def edit_settings(add):
     s = read_settings()
     hooks = (s.get("hooks") or {}) if s is not None else None
-    targets = EVENTS + ["PermissionRequest", "PreToolUse"]
+    targets = EVENTS + QUICK + ["PermissionRequest", "PreToolUse"]
     if not isinstance(hooks, dict) or (
             add and any(not isinstance(hooks.get(ev, []), list) for ev in targets)):
         print("Could not understand settings.json, so the hooks were left as they are.")
@@ -123,6 +125,9 @@ def edit_settings(add):
         for ev in EVENTS:
             hooks.setdefault(ev, []).append({"hooks": [{
                 "type": "command", "command": PYW, "args": [HOOK], "async": True, "timeout": 10}]})
+        for ev in QUICK:
+            hooks.setdefault(ev, []).append({"hooks": [{
+                "type": "command", "command": PYW, "args": [HOOK], "timeout": 5}]})
         hooks.setdefault("PermissionRequest", []).append({"hooks": [{
             "type": "command", "command": PYW, "args": [HOOK], "timeout": 3600}]})
         hooks.setdefault("PreToolUse", []).append({"matcher": "AskUserQuestion", "hooks": [{
@@ -147,6 +152,12 @@ def edit_settings(add):
 # ---------------------------------------------------------------- running copies
 def stop_running():
     """Stop Hubert and any read-aloud it started, so their files can be replaced."""
+    try:        # so hubert.log does not read like a crash: a start line with no stop line
+        with open(os.path.join(DEST, "hubert.log"), "a", encoding="utf-8") as f:
+            print(time.strftime("%Y-%m-%d %H:%M:%S"), "Hubert stopped: the installer replaces it",
+                  file=f)
+    except OSError:
+        pass
     scripts = [os.path.join(DEST, "hubert_speak.py")] + [os.path.join(d, "hub_speak.py")
                                                          for d in LEGACY_DIRS]
     powershell(

@@ -44,6 +44,10 @@ assert not I.has_legacy_hooks()
 assert decoy in s["hooks"]["Stop"] and decoy2 in s["hooks"]["PreToolUse"] and other in s["hooks"]["PreToolUse"]
 assert s["model"] == "x" and s["hooks"]["Weird"] == "not a list"
 assert sum(I.is_ours(g) for gs in s["hooks"].values() if isinstance(gs, list) for g in gs) == 8
+quick = [h for ev in ("Stop", "UserPromptSubmit") for g in s["hooks"][ev] if I.is_ours(g) for h in g["hooks"]]
+assert len(quick) == 2 and all(not h.get("async") and h["timeout"] == 5 for h in quick), quick  # they answer back
+assert all(h.get("async") for ev in I.EVENTS for g in s["hooks"][ev] if I.is_ours(g) for h in g["hooks"])
+assert "hubert_send.py" in I.FILES
 import glob
 n = len(glob.glob(I.SETTINGS + ".hubert-backup-*"))
 assert I.edit_settings(True) and len(glob.glob(I.SETTINGS + ".hubert-backup-*")) == n   # no change: no backup

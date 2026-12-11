@@ -358,5 +358,7 @@ def activate(hwnd):
     """Bring a window forward, restoring it first if it is minimised."""
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, SW_RESTORE)
+    if user32.GetForegroundWindow() == hwnd:
+        return      # a lone Alt in front would open its menu, and the paste would go there
     tap(VK_ALT)     # Windows only lets a program take the foreground after a key press
     user32.SetForegroundWindow(hwnd)

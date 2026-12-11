@@ -1,4 +1,6 @@
 """What is drawn: the chat cards, held prompts and the chat view."""
+import re
+import time
 import tkinter as tk
 
 from . import config, mascot, theme, widgets
@@ -28,7 +30,8 @@ class ViewsMixin:
             nm = r["name"] if len(r["name"]) < 26 else r["name"][:24] + "…"
             l1 = tk.Label(card, text=nm, bg=theme.CARD, fg=theme.SUB, font=self.f_b, anchor="w")
             l1.pack(side="left")
-            l2 = tk.Label(card, text=r["line"], bg=theme.CARD, fg=theme.DIM, font=self.f_s, anchor="w")
+            line = ("@%s  \u00b7  %s" % (r["handle"], r["line"])) if r.get("handle") else r["line"]
+            l2 = tk.Label(card, text=line, bg=theme.CARD, fg=theme.DIM, font=self.f_s, anchor="w")
             l2.pack(side="left", padx=self.px(8))
             for w in (card, bot, l1, l2):
                 w.bind("<Button-1>", lambda e: self.select(sid))
@@ -77,7 +80,8 @@ class ViewsMixin:
             click += [pl, a, b, bar]
         else:
             place = "" if r["entry"] == "claude-vscode" else "  \u00b7  " + config.PLACES[r["entry"]][0]
-            where = tk.Label(mid, text=r["base"] + place, bg=theme.CARD, fg=theme.DIM, font=self.f_s,
+            tag = "@%s  \u00b7  " % r["handle"] if r.get("handle") else ""
+            where = tk.Label(mid, text=tag + r["base"] + place, bg=theme.CARD, fg=theme.DIM, font=self.f_s,
                     anchor="w")
             where.pack(fill="x")
             click.append(where)
@@ -101,15 +105,29 @@ class ViewsMixin:
         box = tk.Frame(card, bg=theme.INSET)
         box.pack(fill="x", padx=int(12 * k), pady=(0, int(12 * k)))
         pad = dict(padx=int(12 * k))
-        if p and p["type"] == "perm":
+        if p and p["type"] in ("perm", "send"):
             tk.Label(box, text=p["summary"][:400], bg=theme.INSET, fg=theme.TEXT, font=self.f_m, anchor="w",
                      justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(self.px(8), self.px(8)), **pad)
             bar = tk.Frame(box, bg=theme.INSET)
             bar.pack(fill="x", pady=(0, self.px(12)), **pad)
             self.button(bar, "Allow", lambda: self.decide(p, "allow"), primary=True)
             self.button(bar, "Deny", lambda: self.decide(p, "deny"))
-            self.button(bar, "In " + config.PLACES[r["entry"]][0],
-                        lambda: (self.decide(p, "pass"), self.open_session(r)))
+            if p["type"] == "perm":
+                self.button(bar, "In " + config.PLACES[r["entry"]][0],
+                            lambda: (self.decide(p, "pass"), self.open_session(r)))
+            widgets.round_corners(box, self.px(6), theme.INSET, theme.CARD)
+            return
+        note = r.get("note")
+        if not p and note:      # a message from another chat that could not be delivered
+            tk.Label(box, text=note["text"][:400], bg=theme.INSET, fg=theme.TEXT, font=self.f_n, anchor="w",
+                     justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(self.px(8), self.px(8)), **pad)
+            bar = tk.Frame(box, bg=theme.INSET)
+            bar.pack(fill="x", pady=(0, self.px(12)), **pad)
+            self.button(bar, "Send it" if r["entry"] in config.SENDABLE else "Copy & open",
+                        lambda: self.open_session(r, note["text"]), primary=True)
+            if r["entry"] not in config.SENDABLE:
+                tk.Label(box, text="Paste it into this chat there with Ctrl+V and its reply goes back.",
+                         bg=theme.INSET, fg=theme.DIM, font=self.f_s, anchor="w").pack(fill="x", pady=(0, self.px(8)), **pad)
             widgets.round_corners(box, self.px(6), theme.INSET, theme.CARD)
             return
         questions = p["questions"] if p else (r["tx"]["question"] or [])
@@ -245,34 +263,141 @@ class ViewsMixin:
         box.pack(fill="x")
         sid = r["sid"]
         var = tk.StringVar(value=self.drafts.get(sid, ""))
-        var.trace_add("write", lambda *a: self.drafts.__setitem__(sid, var.get()))
+        var.trace_add("write", lambda *a: self.draft_changed(sid, var.get()))
         field = tk.Frame(box, bg=theme.INSET)     # the box drawn round the text field
         field.pack(side="left", fill="x", expand=True, padx=(0, self.px(8)))
         entry = tk.Entry(field, textvariable=var, bg=theme.INSET, fg=theme.TEXT, relief="flat",
                          insertbackground=theme.TEXT, font=self.f_n)
         entry.pack(fill="x", ipady=self.px(6), padx=self.px(8))
         widgets.round_corners(field, self.px(6), theme.INSET, theme.BG)
-        entry.bind("<Return>", lambda e: self.open_session(r, self.drafts.get(sid, "")))
+        entry.bind("<Return>", lambda e: self.pick_tag(entry, var) or
+                   self.open_session(r, self.drafts.get(sid, "")))
         entry.bind("<Button-1>", lambda e: entry.focus_force())
-        in_editor = r["entry"] == "claude-vscode"
+        entry.bind("<Control-z>", lambda e: self.undo_draft(sid, var, redo=False))
+        for key in ("<Control-y>", "<Control-Z>"):      # Ctrl+Shift+Z arrives as Control-Z
+            entry.bind(key, lambda e: self.undo_draft(sid, var, redo=True))
+        entry.bind("<KeyRelease>", lambda e: e.keysym in ("Up", "Down", "Tab", "Return", "Escape")
+                   or self.suggest_tags(entry, var, sid))
+        entry.bind("<Down>", lambda e: self.move_tag(1))
+        entry.bind("<Up>", lambda e: self.move_tag(-1))
+        entry.bind("<Tab>", lambda e: self.pick_tag(entry, var))
+        entry.bind("<Escape>", lambda e: self.close_tags())
+        entry.bind("<FocusOut>", lambda e: self.root.after(200, self.close_tags))   # after a click on it
+        entry.bind("<Destroy>", lambda e: self.close_tags(redraw=True), add="+")
+        entry.resuggest = lambda: self.suggest_tags(entry, var, sid)
+        in_editor = r["entry"] in config.SENDABLE
+        where = config.PLACES[r["entry"]][1]
         self.button(box, "Send" if in_editor else "Copy & open",
                     lambda: self.open_session(r, self.drafts.get(sid, "")), primary=True)
         sent = self.sending if self.sending and self.sending["sid"] == sid else None
-        note, tone = "Sends your reply to this chat in VS Code and brings you back here.", theme.DIM
+        note, tone = "Sends your reply to this chat %s and brings you back here." % where, theme.DIM
         if sent:
             sent["drawn"] = sent["state"]
-            note, tone = {"sending": ("Sending to VS Code…", theme.SUB),
+            note, tone = {"sending": ("Sending to the chat %s…" % where, theme.SUB),
                           "sent": ("Sent", theme.COLORS["done"]),
-                          "pasted": ("Pasted into the chat in VS Code. Press Enter there to send it.", theme.SUB),
+                          "pasted": ("Pasted into the chat %s. Press Enter there to send it." % where, theme.SUB),
                           "unsure": ("Could not confirm that it was sent. Your text is still on the "
-                                     "clipboard; look at the chat in VS Code.", theme.COLORS["needs"])}[sent["state"]]
+                                     "clipboard; look at the chat %s." % where, theme.COLORS["needs"])}[sent["state"]]
         elif not in_editor:
             note = ("Copies your text and brings the %s forward. Paste it into this chat there "
                     "with Ctrl+V." % config.PLACES[r["entry"]][0])
         elif r.get("state") == "needs":
-            note = ("This chat is waiting on an answer, so your text is pasted into VS Code "
-                    "for you to send there.")
+            note = ("This chat is waiting on an answer, so your text is pasted into the chat "
+                    "%s for you to send there." % where)
         tk.Label(sec, text=note,
                  bg=theme.BG, fg=tone, font=self.f_s, anchor="w", justify="left",
                  wraplength=self.wrap(40)).pack(fill="x", pady=(self.px(4), 0))
         return entry
+
+    # ---- the reply box: undo and redo, and @ to tag another chat ---------------
+    def draft_changed(self, sid, text):
+        """Keep the draft, and what it was before for Ctrl+Z. Typing in one go is one step."""
+        old = self.drafts.get(sid, "")
+        self.drafts[sid] = text
+        past, future, last = self.undos.setdefault(sid, [[], [], 0])
+        if self.undoing or old == text:
+            return
+        if time.time() - last > 1 or not past:
+            past.append(old)
+        future.clear()
+        self.undos[sid][2] = time.time()
+
+    def undo_draft(self, sid, var, redo):
+        past, future, _ = self.undos.setdefault(sid, [[], [], 0])
+        take, keep = (future, past) if redo else (past, future)
+        if take:
+            keep.append(var.get())
+            self.undoing = True
+            var.set(take.pop())
+            self.undoing = False
+            self.undos[sid][2] = 0      # the next thing typed starts a new step
+        return "break"
+
+    def suggest_tags(self, entry, var, sid):
+        """Under an @ being typed, the chats it could tag, narrowed as you type."""
+        m = re.search(r"(?<![\w.@])@([^@\n]*)$", var.get()[:entry.index("insert")])
+        found = []
+        if m and len(m.group(1)) <= 40:
+            part = m.group(1).lower()
+            with self.lock:
+                for other, h in sorted(self.handles.items(), key=lambda x: (not x[1].startswith(part), x[1])):
+                    s = self.sessions.get(other)     # a handle's start, or the start of a word in the name
+                    if s and other != sid and (h.startswith(part) or (" " + s["name"].lower()).find(" " + part) >= 0):
+                        found.append((h, s["name"]))
+        if not found:
+            return self.close_tags()
+        if self.tag_pop is None:
+            pop = tk.Toplevel(self.root)
+            pop.overrideredirect(True)
+            pop.attributes("-topmost", True)
+            box = tk.Listbox(pop, bg=theme.CARD_HI, fg=theme.TEXT, selectbackground=theme.ACCENT,
+                             selectforeground=theme.ON_ACCENT, relief="flat", highlightthickness=0,
+                             activestyle="none", font=self.f_s, exportselection=False)
+            box.pack(fill="both", expand=True)
+            box.bind("<ButtonRelease-1>", lambda e: self.pick_tag(entry, var))
+            self.tag_pop = (pop, box, [])
+        pop, box, _ = self.tag_pop
+        self.tag_pop = (pop, box, [h for h, _ in found[:8]])
+        box.delete(0, "end")
+        for h, name in found[:8]:
+            box.insert("end", "  @%s   %s" % (h, name))
+        box.selection_set(0)
+        box.config(height=len(found[:8]))
+        pop.update_idletasks()
+        w = entry.winfo_width() + self.px(16)
+        pop.geometry("%dx%d+%d+%d" % (w, box.winfo_reqheight(), entry.winfo_rootx() - self.px(8),
+                                      entry.winfo_rooty() - box.winfo_reqheight() - self.px(8)))
+        pop.lift()
+
+    def move_tag(self, step):
+        if self.tag_pop is None:
+            return None
+        box, n = self.tag_pop[1], len(self.tag_pop[2])
+        i = ((box.curselection() or (0,))[0] + step) % n
+        box.selection_clear(0, "end")
+        box.selection_set(i)
+        return "break"
+
+    def pick_tag(self, entry, var):
+        """Put the chosen chat's @handle in place of what was typed after the @."""
+        if self.tag_pop is None:
+            return None
+        box, handles = self.tag_pop[1], self.tag_pop[2]
+        h = handles[(box.curselection() or (0,))[0]]
+        end = entry.index("insert")
+        text = var.get()
+        start = text.rfind("@", 0, end)
+        var.set(text[:start] + "@" + h + " " + text[end:].lstrip(" "))
+        entry.icursor(start + len(h) + 2)
+        entry.focus_force()
+        self.close_tags()
+        return "break"
+
+    def close_tags(self, redraw=False):
+        self.tag_reopen = redraw and self.tag_pop is not None     # the view is being redrawn
+        if self.tag_pop is not None:
+            try:
+                self.tag_pop[0].destroy()
+            except tk.TclError:
+                pass
+            self.tag_pop = None

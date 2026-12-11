@@ -41,11 +41,14 @@ to paste, not pasted for you.
   first; the conversation is kept).
 - **Recent activity** in the chat view folds away when you click its heading.
 - **Reply box**: always visible at the bottom of the chat view, whatever is scrolled
-  above it. For a chat in VS Code, Send opens that chat, pastes your text, presses Enter
-  and brings you back to Hubert, then shows "Sent" once Claude has taken the prompt.
-  Enter is only pressed when that chat's tab is plainly the one showing and the chat is
+  above it. For a chat in VS Code or the Claude app, Send opens that chat, pastes your
+  text, presses Enter and brings you back to Hubert, then shows "Sent" once Claude has
+  taken the prompt. For a chat in a terminal it is Copy & open, and you paste it there.
+  Enter is only pressed when that chat is plainly the one showing and the chat is
   not waiting on a prompt of its own; otherwise the text is pasted and you send it there.
   The text is also left on the clipboard.
+  Type `@` there to pick another chat to tag from a list (arrow keys and Tab or Enter, or
+  click), and Ctrl+Z / Ctrl+Y undo and redo.
 - **Prompts stay in Hubert** when you are in the same VS Code window but on another
   chat's tab; they are handed to VS Code only when you are looking at that chat.
 - **Light and dark** themes, following Windows by default.
@@ -113,6 +116,42 @@ Code window yourself, Hubert hands the prompt back and it appears in VS Code as 
 The same happens if Hubert is not running: Claude Code behaves exactly as it would
 without Hubert.
 
+## Messaging between chats
+
+Every chat Hubert lists gets a short handle made from its title, such as
+`@fix-the-invoice` (`-2`, `-3` when two clash). It is shown on the chat's card and follows
+the chat's name; after a rename the old handle still works until Hubert quits.
+
+Tag another chat in your prompt with its handle or its full name as Hubert shows it:
+`@fix-the-invoice why does the export test fail?` or `@Fix the invoice export bug ...`.
+When you type `@`, Claude Code opens its file list. Press Esc so it doesn't replace the tag.
+The chat you typed in is told how to reach the tagged one, and it runs `hubert_send.py`,
+which waits up to 8 minutes for the answer. The other chat works on the message, and its
+reply comes back as the command's output. The first chat can send again after each reply,
+so the two can work through a problem together. For a message that needs no answer, the
+chat adds `--no-reply`: the command returns as soon as the message is delivered, and the
+other chat is told nothing it says goes back.
+
+- **Delivery.** A busy chat gets the message when it would otherwise stop: Hubert's Stop
+  hook tells it to carry on with the message. An idle chat in VS Code or the Claude app
+  gets it pasted in and sent, like a reply from Hubert, which briefly brings that window
+  forward, opens the chat and uses the clipboard. Hubert can't pick a chat in a terminal,
+  so an idle chat there, or one where the paste didn't go through, shows "needs you" with
+  the message and a Copy & open button, while the sender keeps waiting. Paste the message into that chat, or give it anything else to do, and
+  the message goes through and the reply comes back. If neither happens within 8
+  minutes, the sender is told.
+- **Approval.** The first message from one chat to another shows an Allow / Deny card on
+  the receiving chat. Allow lasts until Hubert quits.
+- **Limits.** Each message starts with a header saying it comes from another agent, not
+  from you. A chain of messages stops at 3 chats (A to B to C to D), and a chat can't
+  message one that is waiting on it. One message per pair is in flight at a time, and at
+  most 10 per pair until you type a new prompt in the sending chat.
+- **Errors.** The sender gets a one-line error for an unknown handle, a closed chat, a
+  denied message, a timeout, or Hubert not running. It never hangs.
+
+Chats opened before Hubert's hooks were installed or updated need a reload (in VS Code:
+Developer: Reload Window) before they can receive messages.
+
 ## How it works
 
 Hubert only reads files Claude Code already writes, plus events from hooks.
@@ -140,7 +179,9 @@ Hubert only reads files Claude Code already writes, plus events from hooks.
   workspace folder, brings it forward, then opens
   `vscode://anthropic.claude-code/open?session=<id>`. A reply is copied to the clipboard
   and pasted with Ctrl+V once that window is in front, because the extension does not fill
-  `&prompt=` into a chat that is already open.
+  `&prompt=` into a chat that is already open. In the Claude app it opens
+  `claude://code/continue?session=<the app's own id>`, read from the app's record of the
+  chat, and pastes once that record shows the app has switched to it.
 
 ### Hooks
 
@@ -148,7 +189,8 @@ The installer registers `hubert_hook.py` in `~/.claude/settings.json`:
 
 | Event | Mode | Purpose |
 |---|---|---|
-| `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd` | async | Status updates. Claude does not wait for them |
+| `SessionStart`, `PostToolUse`, `Notification`, `SessionEnd` | async | Status updates. Claude does not wait for them |
+| `UserPromptSubmit`, `Stop` | quick, up to 5 seconds | Status updates, plus [messages between chats](#messaging-between-chats): telling a chat how to reach one it tagged, and handing a waiting message to a chat that would otherwise stop. They take about 0.2 seconds when Hubert is not running |
 | `PermissionRequest` | blocking, up to 1 hour | Holds the prompt so Allow / Deny in Hubert can answer it |
 | `PreToolUse` on `AskUserQuestion` | blocking, up to 1 hour | Holds the question so it can be answered in Hubert |
 
@@ -177,11 +219,13 @@ Windows voice is used instead and there is no highlighting.
 | `hubert.py` | Starts the app. Everything else is in `hubert_app\` |
 | `hubert_app\` | The app itself, one module per concern (see [Code layout](#code-layout)) |
 | `hubert_hook.py` | The Claude Code hook. Forwards events to the window |
+| `hubert_send.py` | Sends a message to another chat and prints its reply (see [Messaging between chats](#messaging-between-chats)) |
 | `hubert_speak.py` | Read aloud |
 | `install.py` | Installer and uninstaller (`--hooks`, `--uninstall`) |
 | `Install Hubert.cmd`, `Uninstall Hubert.cmd` | Double-click wrappers. The installer finds or installs Python |
 | `README.txt` | Short instructions that travel with the installer |
-| `docsecord_demo.py` | Records `docs\demo.gif` again after a visual change (needs Pillow) |
+| `docs
+ecord_demo.py` | Records `docs\demo.gif` again after a visual change (needs Pillow) |
 
 Installed copy and settings live in `%USERPROFILE%\.hubert`:
 
@@ -192,7 +236,7 @@ Installed copy and settings live in `%USERPROFILE%\.hubert`:
 | `tray_*.ico` | Taskbar icons, generated at start |
 | `speak.txt`, `speak.txt.playing` | The message being read and its progress |
 | `speak.log` | Written only if Read aloud hits an error |
-| `hubert.log` | Written only if the window hits an error; each different error once |
+| `hubert.log` | A line when Hubert starts and when it stops (Quit, its window closing, the installer), and any error (each different one once), including a crash. A start with no stop after it means something else ended it |
 
 The folder is in the user profile rather than `AppData` on purpose: apps installed
 from the Microsoft Store get a private copy of `AppData`, which would hide these files
@@ -254,9 +298,10 @@ puts in its own folder.
 | `state` | Polling the session files, hook events, held prompts |
 | `window`, `layout`, `views`, `toast` | Building the window, the redraw loop and sizing, the list and chat views, the pop-up |
 | `voice`, `actions` | Read aloud controls; opening, replying to and ending a chat |
+| `mail` | Messages between chats: handles, tags, approval, delivery and replies |
 
-`hubert_hook.py`, `hubert_speak.py` and `install.py` each run as their own process. The
-hook and the reader stand alone on purpose: the hook starts on every tool call, so it
+`hubert_hook.py`, `hubert_speak.py`, `hubert_send.py` and `install.py` each run as their own
+process. The hook, the reader and the sender stand alone on purpose: the hook starts on every tool call, so it
 imports as little as possible. The installer borrows the shortcut and process helpers
 from `hubert_app`, which always sits beside it.
 
