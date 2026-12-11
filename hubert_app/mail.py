@@ -260,12 +260,12 @@ class MailMixin:
                     else:
                         self._finish(m, error="The user did not allow this message to @%s." % h)
                 elif m["state"] == "queued" and not m.get("noted") and self.free(s) and now - m["t"] > 1.5:
-                    if s["entry"] == "claude-vscode":
+                    if s["entry"] in ("claude-vscode", "claude-desktop"):
                         m["state"], m["t"] = "pasting", now
                         paste.append((s, self.wrapped(m)))
                     else:
-                        # Hubert cannot pick a chat in the Claude app or a terminal: it stays queued
-                        # and goes through when you paste it in, or on that chat's next Stop
+                        # Hubert cannot pick a chat in a terminal: it stays queued and goes
+                        # through when you paste it in, or on that chat's next Stop
                         self.leave_note(m)
                 elif m["state"] == "delivered":
                     # a reply comes with its Stop; idle without one means it never took the message

@@ -128,11 +128,11 @@ reply comes back as the command's output. The first chat can send again after ea
 so the two can work through a problem together.
 
 - **Delivery.** A busy chat gets the message when it would otherwise stop: Hubert's Stop
-  hook tells it to carry on with the message. An idle chat in VS Code gets it pasted in
-  and sent, like a reply from Hubert, which briefly brings that window forward and uses
-  the clipboard. Hubert can't pick a chat in the Claude app or a terminal, so an idle chat
-  there shows "needs you" with the message and a Copy & open button, while the sender
-  keeps waiting. Paste the message into that chat, or give it anything else to do, and
+  hook tells it to carry on with the message. An idle chat in VS Code or the Claude app
+  gets it pasted in and sent, like a reply from Hubert, which briefly brings that window
+  forward, opens the chat and uses the clipboard. Hubert can't pick a chat in a terminal,
+  so an idle chat there, or one where the paste didn't go through, shows "needs you" with
+  the message and a Copy & open button, while the sender keeps waiting. Paste the message into that chat, or give it anything else to do, and
   the message goes through and the reply comes back. If neither happens within 8
   minutes, the sender is told.
 - **Approval.** The first message from one chat to another shows an Allow / Deny card on

@@ -26,7 +26,7 @@ Messaging between chats
   Press Esc if Claude Code's file list pops up. The chat sends the message through
   Hubert and gets the other chat's reply back. The first message between two chats
   shows Allow / Deny in Hubert. A busy chat gets the message when it finishes its
-  current step; an idle chat in VS Code gets it pasted in; an idle chat elsewhere
-  shows "needs you" with Copy & open - paste it into that chat and the reply still
+  current step; an idle chat in VS Code or the Claude app gets it pasted in; an
+  idle chat in a terminal shows "needs you" with Copy & open - paste it into that chat and the reply still
   goes back. Chains stop at 3 chats and 10 messages per prompt you type.
   Reload chats that were open before installing, so they can receive messages.

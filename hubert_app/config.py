@@ -33,6 +33,11 @@ SPEAK_SCRIPT = os.path.join(APP_DIR, "hubert_speak.py")
 INSTALLER = os.path.join(APP_DIR, "install.py")
 ICON_PATH = os.path.join(APP_DIR, "hubert.ico")
 
+# The Claude app's own record of each Claude Code chat (local_*.json): the Store app keeps
+# it under LOCALAPPDATA, the other installer under APPDATA
+DESKTOP_RECORDS = [os.path.join(os.environ.get("LOCALAPPDATA", HOME), "Claude-Data", "*", "claude-code-sessions"),
+                   os.path.join(os.environ.get("APPDATA", HOME), "Claude", "claude-code-sessions")]
+
 
 LOG_PATH = os.path.join(CONFIG_DIR, "hubert.log")
 LOG_LIMIT = 200_000     # bytes; the log starts over past this

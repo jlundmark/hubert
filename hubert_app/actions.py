@@ -1,4 +1,5 @@
 """Things you do to a chat: open it, reply, end it."""
+import glob
 import json
 import os
 import time
@@ -17,6 +18,30 @@ def copy_text(root, text):
     except tk.TclError:
         return False
     return True
+
+
+def desktop_records():
+    """The Claude app's record of its Claude Code chats: session id -> (the app's own id for
+    it, when it was last on screen in ms)."""
+    out = {}
+    for root in config.DESKTOP_RECORDS:
+        for p in glob.glob(os.path.join(root, "**", "local_*.json"), recursive=True):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict) and d.get("cliSessionId") and d.get("sessionId"):
+                out[d["cliSessionId"]] = (d["sessionId"], d.get("lastFocusedAt") or 0)
+    return out
+
+
+def desktop_showing(sid, since=0):
+    """Is the Claude app showing that chat? Its record is the one focused last (and after
+    `since`). The window title is only "Claude", so this is the one way to tell."""
+    recs = desktop_records()
+    mine = recs.get(sid)
+    return bool(mine) and mine[1] >= since and mine[1] >= max(v[1] for v in recs.values())
 
 
 class ActionsMixin:
@@ -84,19 +109,31 @@ class ActionsMixin:
             self.root.after(1300, lambda: self.paste_into(hwnd, submit=submit))
 
     def paste_mail(self, r, text):
-        """Paste a message from another chat into an idle VS Code chat and press Enter, the
-        way a reply is sent, but leaving your own draft and reply bar alone."""
+        """Paste a message from another chat into an idle chat in VS Code or the Claude app and
+        press Enter, the way a reply is sent, but leaving your own draft and reply bar alone."""
         hwnd = win32.find_window(r)
-        if not hwnd or not copy_text(self.root, text):
+        rec = desktop_records().get(r["sid"]) if r["entry"] == "claude-desktop" else None
+        if not hwnd or (r["entry"] == "claude-desktop" and not rec) or not copy_text(self.root, text):
             return          # it stays "pasting" until Hubert shows it to you as waiting
         before = win32.user32.GetForegroundWindow()
         win32.activate(hwnd)
+        # afterwards, back to whatever you were in, not to Hubert
+        back = (lambda: win32.take_focus(before)) if before and before != hwnd else (lambda: None)
+        paste = lambda: self.paste_into(hwnd, submit=r["sid"], back=back)
+        if rec:     # the app opens that exact chat from its own id; paste only once it shows it
+            # The app marks a chat focused only when it switches to it, so one already showing
+            # stays as it was. shortcut: if the app ignored the link while that chat was the
+            # last one focused but another page is up, the paste lands there; upgrade by
+            # reading the app's header through UI Automation if that ever happens.
+            since = 0 if desktop_showing(r["sid"]) else time.time() * 1000
+            uri = "claude://code/continue?session=" + urllib.parse.quote(rec[0])
+            self.root.after(150, lambda: os.startfile(uri))
+            self.root.after(1300, lambda: desktop_showing(r["sid"], since) and paste())
+            return
         uri = "vscode://anthropic.claude-code/open?" + urllib.parse.urlencode(
             {"session": r["sid"]}, quote_via=urllib.parse.quote)
         self.root.after(350, lambda: os.startfile(uri))
-        # afterwards, back to whatever you were in, not to Hubert
-        back = (lambda: win32.take_focus(before)) if before and before != hwnd else (lambda: None)
-        self.root.after(1300, lambda: self.paste_into(hwnd, submit=r["sid"], back=back))
+        self.root.after(1300, paste)
 
     def paste_into(self, hwnd, tries=14, submit=None, back=None):
         """Press Ctrl+V once that window is in front. If it never is, nothing is pressed
@@ -118,7 +155,9 @@ class ActionsMixin:
             s, sessions = self.sessions.get(sid), list(self.sessions.values())
         held = win32.any_held(win32.MODIFIER_KEYS)
         ok = bool(s) and not held and win32.user32.GetForegroundWindow() == hwnd
-        if ok:
+        if ok and s["entry"] == "claude-desktop":
+            ok = desktop_showing(sid)
+        elif ok:
             ok = win32.showing(s, win32.window_info(hwnd)[0], sessions)
         if not ok:      # stay in VS Code with the text pasted, as before
             if self.sending and self.sending["sid"] == sid:

@@ -245,6 +245,35 @@ code, text = result(start("A", "fix-the-invoice-2", "anyone?", timeout=3))
 assert code == 1 and "was idle" in text and "C" not in hub.notes, text
 print("idle delivery: ok")
 
+# ---- an idle chat in the Claude app: pasted too, once the app has opened that exact chat
+import tempfile
+from hubert_app import actions, config
+rec = tempfile.mkdtemp(prefix="hubert-records-")
+config.DESKTOP_RECORDS = [rec]
+os.makedirs(os.path.join(rec, "a", "b"))
+for local, cli, focused in (("local_1", "E", 100), ("local_2", "other", 200)):
+    with open(os.path.join(rec, "a", "b", local + ".json"), "w", encoding="utf-8") as f:
+        json.dump({"sessionId": local, "cliSessionId": cli, "lastFocusedAt": focused}, f)
+assert actions.desktop_records() == {"E": ("local_1", 100), "other": ("local_2", 200)}
+assert not actions.desktop_showing("E")                          # another chat is on screen
+with open(os.path.join(rec, "a", "b", "local_1.json"), "w", encoding="utf-8") as f:
+    json.dump({"sessionId": "local_1", "cliSessionId": "E", "lastFocusedAt": 300}, f)
+assert actions.desktop_showing("E") and not actions.desktop_showing("E", since=400)
+assert not actions.desktop_showing("nobody")
+with hub.lock:
+    found["E"] = chat("E", "App helper", 5, status="idle", entry="claude-desktop")
+    hub.assign_handles(found)
+hub.allowed.add(("A", "E"))
+pasted.clear()
+p = start("A", "app-helper", "hello app")
+wait_for(lambda: pasted, "paste into the Claude app")
+assert pasted[0][0] == "E" and "E" not in hub.notes
+with hub.lock:
+    hub._finish(hub.mail[0], error="done with it")
+    del found["E"]
+result(p)
+print("Claude app: ok")
+
 # ---- a chat at a permission prompt is not idle: nothing is pasted over the prompt
 with hub.lock:
     found["B"]["waiting"] = "permission"
