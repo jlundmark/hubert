@@ -40,25 +40,35 @@ DESKTOP_RECORDS = [os.path.join(os.environ.get("LOCALAPPDATA", HOME), "Claude-Da
                    os.path.join(os.environ.get("APPDATA", HOME), "Claude", "claude-code-sessions")]
 
 
-LOG_PATH = os.path.join(CONFIG_DIR, "hubert.log")
 LOG_LIMIT = 200_000     # bytes; the log starts over past this
 _last_error = None
 
 
-def log_error():
-    """Called from an except block that must not stop the app. The error goes into
-    hubert.log (once, however often it repeats) and is printed when HUBERT_DEBUG is set."""
+def log_path():
+    return os.path.join(CONFIG_DIR, "hubert.log")
+
+
+def log_error(text=None):
+    """Called from an except block that must not stop the app (or with a traceback already
+    formatted). The error goes into hubert.log (once, however often it repeats) and is
+    printed when HUBERT_DEBUG is set."""
     global _last_error
-    text = traceback.format_exc()
+    text = text or traceback.format_exc()
     if os.environ.get("HUBERT_DEBUG"):
         print(text, end="")
     if text == _last_error:
         return
     _last_error = text
+    log_line(text)
+
+
+def log_line(text):
+    """One timestamped entry in hubert.log; the log starts over once it is big."""
     try:
         os.makedirs(CONFIG_DIR, exist_ok=True)
-        big = os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > LOG_LIMIT
-        with open(LOG_PATH, "w" if big else "a", encoding="utf-8") as f:
+        path = log_path()
+        big = os.path.exists(path) and os.path.getsize(path) > LOG_LIMIT
+        with open(path, "w" if big else "a", encoding="utf-8") as f:
             print(time.strftime("%Y-%m-%d %H:%M:%S"), text, file=f)
     except OSError:
         pass

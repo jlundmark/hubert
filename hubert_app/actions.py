@@ -49,6 +49,7 @@ class ActionsMixin:
     def select(self, sid):
         if sid != self.selected:
             self.stop_speaking()
+            self.tag_reopen = False     # the @ list belonged to the chat being left
         self.selected = sid
         self.confirm_end = None
         if sid:

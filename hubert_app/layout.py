@@ -185,6 +185,7 @@ class LayoutMixin:
             entry.icursor("end")
             if self.tag_reopen:
                 entry.after_idle(entry.resuggest)
+        self.tag_reopen = False     # used once, by the redraw that closed the @ list
 
     def text_font(self):
         """The message font as an object that can be measured."""

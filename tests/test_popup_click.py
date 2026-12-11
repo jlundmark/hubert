@@ -10,6 +10,8 @@ from hubert_app import app, config, server, win32
 
 config.PORT = 47899
 app.Hub.save_cfg = lambda self: None
+import tempfile
+config.CONFIG_DIR = tempfile.mkdtemp(prefix="hubert-test-")     # its log, not yours
 orig = app.Hub.__init__
 
 
