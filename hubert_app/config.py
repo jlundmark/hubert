@@ -21,6 +21,7 @@ STARTUP_LNK = os.path.join(os.environ.get("APPDATA", HOME),
 PLACES = {"claude-vscode": ("VS Code", "in VS Code"),
           "claude-desktop": ("Claude app", "in the Claude app"),
           "cli": ("Terminal", "in the terminal")}
+SENDABLE = ("claude-vscode", "claude-desktop")     # Hubert can open the exact chat there
 VOICES = [("Ava", "en-US-AvaNeural"), ("Andrew", "en-US-AndrewNeural"),
           ("Emma", "en-US-EmmaNeural"), ("Brian", "en-US-BrianNeural"),
           ("Aria", "en-US-AriaNeural"), ("Guy", "en-US-GuyNeural"),

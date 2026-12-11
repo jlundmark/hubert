@@ -121,9 +121,9 @@ class ViewsMixin:
                      justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(self.px(8), self.px(8)), **pad)
             bar = tk.Frame(box, bg=theme.INSET)
             bar.pack(fill="x", pady=(0, self.px(12)), **pad)
-            self.button(bar, "Send it" if r["entry"] == "claude-vscode" else "Copy & open",
+            self.button(bar, "Send it" if r["entry"] in config.SENDABLE else "Copy & open",
                         lambda: self.open_session(r, note["text"]), primary=True)
-            if r["entry"] != "claude-vscode":
+            if r["entry"] not in config.SENDABLE:
                 tk.Label(box, text="Paste it into this chat there with Ctrl+V and its reply goes back.",
                          bg=theme.INSET, fg=theme.DIM, font=self.f_s, anchor="w").pack(fill="x", pady=(0, self.px(8)), **pad)
             widgets.round_corners(box, self.px(6), theme.INSET, theme.CARD)
@@ -270,24 +270,25 @@ class ViewsMixin:
         widgets.round_corners(field, self.px(6), theme.INSET, theme.BG)
         entry.bind("<Return>", lambda e: self.open_session(r, self.drafts.get(sid, "")))
         entry.bind("<Button-1>", lambda e: entry.focus_force())
-        in_editor = r["entry"] == "claude-vscode"
+        in_editor = r["entry"] in config.SENDABLE
+        where = config.PLACES[r["entry"]][1]
         self.button(box, "Send" if in_editor else "Copy & open",
                     lambda: self.open_session(r, self.drafts.get(sid, "")), primary=True)
         sent = self.sending if self.sending and self.sending["sid"] == sid else None
-        note, tone = "Sends your reply to this chat in VS Code and brings you back here.", theme.DIM
+        note, tone = "Sends your reply to this chat %s and brings you back here." % where, theme.DIM
         if sent:
             sent["drawn"] = sent["state"]
-            note, tone = {"sending": ("Sending to VS Code…", theme.SUB),
+            note, tone = {"sending": ("Sending to the chat %s…" % where, theme.SUB),
                           "sent": ("Sent", theme.COLORS["done"]),
-                          "pasted": ("Pasted into the chat in VS Code. Press Enter there to send it.", theme.SUB),
+                          "pasted": ("Pasted into the chat %s. Press Enter there to send it." % where, theme.SUB),
                           "unsure": ("Could not confirm that it was sent. Your text is still on the "
-                                     "clipboard; look at the chat in VS Code.", theme.COLORS["needs"])}[sent["state"]]
+                                     "clipboard; look at the chat %s." % where, theme.COLORS["needs"])}[sent["state"]]
         elif not in_editor:
             note = ("Copies your text and brings the %s forward. Paste it into this chat there "
                     "with Ctrl+V." % config.PLACES[r["entry"]][0])
         elif r.get("state") == "needs":
-            note = ("This chat is waiting on an answer, so your text is pasted into VS Code "
-                    "for you to send there.")
+            note = ("This chat is waiting on an answer, so your text is pasted into the chat "
+                    "%s for you to send there." % where)
         tk.Label(sec, text=note,
                  bg=theme.BG, fg=tone, font=self.f_s, anchor="w", justify="left",
                  wraplength=self.wrap(40)).pack(fill="x", pady=(self.px(4), 0))

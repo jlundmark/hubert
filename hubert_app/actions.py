@@ -79,26 +79,32 @@ class ActionsMixin:
             self.selected = None
 
     def open_session(self, r, prompt=""):
-        """Bring the window that chat lives in forward. In VS Code that exact chat is opened
-        and a reply is pasted in; elsewhere Hubert cannot pick the chat, so a reply is only
-        copied for you to paste."""
+        """Bring the window that chat lives in forward. In VS Code and the Claude app that
+        exact chat is opened and a reply is pasted in; in a terminal Hubert cannot pick the
+        chat, so a reply is only copied for you to paste."""
         self.unseen.discard(r["sid"])
         self.dirty()
         hwnd = win32.find_window(r)
         if hwnd:
             win32.activate(hwnd)
         # VS Code will not fill a prompt into a chat that is already open, so a reply always
-        # goes on the clipboard: pasted for you in VS Code, left for you to paste elsewhere.
+        # goes on the clipboard: pasted for you where Hubert can open the chat, left elsewhere.
         text = prompt.strip()
         if text and copy_text(self.root, text):
             self.drafts.pop(r["sid"], None)
         else:
             text = ""
-        if r["entry"] != "claude-vscode":
+        rec = desktop_records().get(r["sid"]) if r["entry"] == "claude-desktop" else None
+        if rec:
+            since = time.time() * 1000
+            uri = "claude://code/continue?session=" + urllib.parse.quote(rec[0])
+            self.root.after(150 if hwnd else 0, lambda: os.startfile(uri))
+        elif r["entry"] == "claude-vscode":
+            uri = "vscode://anthropic.claude-code/open?" + urllib.parse.urlencode(
+                {"session": r["sid"]}, quote_via=urllib.parse.quote)
+            self.root.after(350 if hwnd else 0, lambda: os.startfile(uri))
+        else:
             return
-        uri = "vscode://anthropic.claude-code/open?" + urllib.parse.urlencode(
-            {"session": r["sid"]}, quote_via=urllib.parse.quote)
-        self.root.after(350 if hwnd else 0, lambda: os.startfile(uri))
         if text and hwnd:
             # Enter is only pressed for a chat that is not waiting on a prompt of its own
             submit = r["sid"] if r.get("state") != "needs" else None
@@ -106,7 +112,11 @@ class ActionsMixin:
                             "state": "sending" if submit else "pasted"}
             if submit:
                 self.shown_at = time.time() + 5     # keep the tray pop-up open meanwhile
-            self.root.after(1300, lambda: self.paste_into(hwnd, submit=submit))
+            paste = lambda: self.paste_into(hwnd, submit=submit)
+            if rec:     # the app takes a moment to switch to that chat; paste once it has
+                self.root.after(600, lambda: self.paste_when_showing(r["sid"], since, paste))
+            else:
+                self.root.after(1300, paste)
 
     def paste_mail(self, r, text):
         """Paste a message from another chat into an idle chat in VS Code or the Claude app and

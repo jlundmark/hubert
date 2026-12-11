@@ -41,9 +41,10 @@ to paste, not pasted for you.
   first; the conversation is kept).
 - **Recent activity** in the chat view folds away when you click its heading.
 - **Reply box**: always visible at the bottom of the chat view, whatever is scrolled
-  above it. For a chat in VS Code, Send opens that chat, pastes your text, presses Enter
-  and brings you back to Hubert, then shows "Sent" once Claude has taken the prompt.
-  Enter is only pressed when that chat's tab is plainly the one showing and the chat is
+  above it. For a chat in VS Code or the Claude app, Send opens that chat, pastes your
+  text, presses Enter and brings you back to Hubert, then shows "Sent" once Claude has
+  taken the prompt. For a chat in a terminal it is Copy & open, and you paste it there.
+  Enter is only pressed when that chat is plainly the one showing and the chat is
   not waiting on a prompt of its own; otherwise the text is pasted and you send it there.
   The text is also left on the clipboard.
 - **Prompts stay in Hubert** when you are in the same VS Code window but on another
@@ -174,7 +175,9 @@ Hubert only reads files Claude Code already writes, plus events from hooks.
   workspace folder, brings it forward, then opens
   `vscode://anthropic.claude-code/open?session=<id>`. A reply is copied to the clipboard
   and pasted with Ctrl+V once that window is in front, because the extension does not fill
-  `&prompt=` into a chat that is already open.
+  `&prompt=` into a chat that is already open. In the Claude app it opens
+  `claude://code/continue?session=<the app's own id>`, read from the app's record of the
+  chat, and pastes once that record shows the app has switched to it.
 
 ### Hooks
 
