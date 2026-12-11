@@ -241,8 +241,14 @@ assert "and again" in hook("Stop", session_id="C", last_assistant_message="mine"
 hook("Stop", session_id="C", stop_hook_active=True, last_assistant_message="got it")
 assert result(p) == (0, "got it\n")
 # nobody passes it on: the sender is told why when its wait runs out
-code, text = result(start("A", "fix-the-invoice-2", "anyone?", timeout=3))
+p = start("A", "fix-the-invoice-2", "anyone?", timeout=3)
+wait_for(lambda: hub.mail, "queued")
+stale = hub.mail[0]["id"]
+code, text = result(p)
 assert code == 1 and "was idle" in text and "C" not in hub.notes, text
+# it was left in the chat and goes in later with something else: that chat is told to ignore it
+out = hook("UserPromptSubmit", session_id="C", prompt="[Message ... (hop 1/3, id %s). ...]\n\nanyone?" % stale)
+assert stale in out["hookSpecificOutput"]["additionalContext"], out
 print("idle delivery: ok")
 
 # ---- an idle chat in the Claude app: pasted too, once the app has opened that exact chat

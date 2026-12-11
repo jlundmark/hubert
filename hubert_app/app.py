@@ -24,6 +24,7 @@ class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin
         self.allowed = set()    # (from sid, to sid) pairs you allowed to message
         self.exchanges = {}     # (from sid, to sid) -> messages sent since your last prompt in "from"
         self.notes = {}         # sid -> a message waiting for you to pass on to a chat Hubert can't wake
+        self.failed = set()     # ids of messages whose sender was told they did not arrive
         self.prev_status = {}
         self.unseen = set()     # finished, not looked at yet
         self.prev_state = {}

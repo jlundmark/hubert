@@ -187,6 +187,8 @@ class MailMixin:
     def _finish(self, m, reply=None, error=None):
         """Hand the result to the waiting sender. Call with self.lock held."""
         m["reply"], m["error"], m["state"] = reply or "", error, "done"
+        if error:
+            self.failed.add(m["id"])
         if m in self.mail:
             self.mail.remove(m)
         if m["card"] in self.pending:
@@ -209,7 +211,10 @@ class MailMixin:
         """Settle mail for one hook event. Returns what the hook should print, if anything."""
         if ev == "UserPromptSubmit":
             prompt = d.get("prompt") or ""
-            from_mail = any(m["id"] in prompt for m in self.mail)
+            # a message left unsent in the chat (say the PC slept before Enter) can go in later,
+            # after its sender was told it failed: that chat is told to leave it alone
+            stale = [i for i in re.findall(r"\bid (m-[0-9a-f]{8})\)", prompt) if i in self.failed]
+            from_mail = bool(stale) or any(m["id"] in prompt for m in self.mail)
             for m in [m for m in self.mail if m["to"] == sid]:
                 if m["id"] in prompt and m["state"] in ("pasting", "queued"):   # queued: you pasted it
                     m["state"], m["via"], m["t"] = "delivered", "paste", time.time()
@@ -225,6 +230,10 @@ class MailMixin:
             tags = [] if from_mail else self.tagged(prompt, sid)
             if tags and sid in self.sessions:
                 return {"context": self.context_for(sid, tags)}
+            if stale:
+                return {"context": "Hubert: the message with id %s in this prompt was held up, and its "
+                                   "sender was already told it failed. Ignore that message: do not act "
+                                   "on it or answer it." % ", ".join(stale)}
         elif ev == "Stop":
             for m in [m for m in self.mail if m["to"] == sid and m["state"] == "delivered"]:
                 if m["via"] == "paste" or d.get("stop_hook_active"):
