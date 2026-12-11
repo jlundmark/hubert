@@ -26,6 +26,9 @@ assert mk("Repository purpose overview", set()) == "repository-purpose"   # whol
 print("handles: ok")
 
 # ---- a hub with three chats, no window
+import tempfile
+from hubert_app import config
+config.CONFIG_DIR = tempfile.mkdtemp(prefix="hubert-config-")     # not your real ~/.hubert
 hub = app.Hub()
 hub.root = None
 pasted = []
@@ -249,6 +252,7 @@ assert code == 1 and "was idle" in text and "C" not in hub.notes, text
 # it was left in the chat and goes in later with something else: that chat is told to ignore it
 out = hook("UserPromptSubmit", session_id="C", prompt="[Message ... (hop 1/3, id %s). ...]\n\nanyone?" % stale)
 assert stale in out["hookSpecificOutput"]["additionalContext"], out
+assert stale in mail.load_failed()          # and a restarted Hubert still knows it
 print("idle delivery: ok")
 
 # ---- an idle chat in the Claude app: pasted too, once the app has opened that exact chat

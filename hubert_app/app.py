@@ -28,7 +28,7 @@ class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin
         self.undoing = False
         self.tag_reopen = False
         self.tag_pop = None     # the @ suggestions under the reply box: (window, list, handles)
-        self.failed = set()     # ids of messages whose sender was told they did not arrive
+        self.failed = mail.load_failed()    # ids of messages whose sender was told they did not arrive
         self.prev_status = {}
         self.unseen = set()     # finished, not looked at yet
         self.prev_state = {}

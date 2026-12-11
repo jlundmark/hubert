@@ -27,6 +27,19 @@ def make_handle(name, taken):
     return handle
 
 
+def failed_path():
+    return os.path.join(config.CONFIG_DIR, "failed.txt")
+
+
+def load_failed():
+    """Ids of messages whose sender was told they failed, the most recent 500."""
+    try:
+        with open(failed_path(), encoding="utf-8") as f:
+            return set(f.read().split()[-500:])
+    except OSError:
+        return set()
+
+
 class MailMixin:
     # ---- finding chats (call with self.lock held) ------------------------------
     def assign_handles(self, found):
@@ -189,6 +202,11 @@ class MailMixin:
         m["reply"], m["error"], m["state"] = reply or "", error, "done"
         if error:
             self.failed.add(m["id"])
+            try:        # kept on disk too, so a restart of Hubert still knows it
+                with open(failed_path(), "a", encoding="utf-8") as f:
+                    f.write(m["id"] + "\n")
+            except OSError:
+                pass
         if m in self.mail:
             self.mail.remove(m)
         if m["card"] in self.pending:
