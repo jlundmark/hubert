@@ -140,6 +140,7 @@ class StateMixin:
             return "pass"
         with self.lock:
             self.pending.append(p)
+            self.show_sid = sid         # open that chat in Hubert, where the card shows
         p["event"].wait(3500)
         with self.lock:
             if p in self.pending:

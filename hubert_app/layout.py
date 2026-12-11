@@ -30,12 +30,12 @@ class LayoutMixin:
         self.root.after(500, self.tick)
 
     def tick_inner(self):
+        sid, self.show_sid = self.show_sid, None
+        typing = sid and isinstance(self.root.focus_get(), tk.Entry) and self.drafts.get(self.selected)
+        if sid and self.selected not in (None, sid) and not typing:
+            self.select(sid)        # another chat's view would hide its new card
         if self.show_req:
             self.show_req = False
-            sid, self.show_sid = self.show_sid, None
-            typing = isinstance(self.root.focus_get(), tk.Entry) and self.drafts.get(self.selected)
-            if sid and self.selected not in (None, sid) and not typing:
-                self.select(sid)        # another chat's view would hide the Allow / Deny card
             if self.tray_mode():
                 self.show_popup()
                 return
