@@ -121,19 +121,26 @@ class ActionsMixin:
         back = (lambda: win32.take_focus(before)) if before and before != hwnd else (lambda: None)
         paste = lambda: self.paste_into(hwnd, submit=r["sid"], back=back)
         if rec:     # the app opens that exact chat from its own id; paste only once it shows it
-            # The app marks a chat focused only when it switches to it, so one already showing
-            # stays as it was. shortcut: if the app ignored the link while that chat was the
-            # last one focused but another page is up, the paste lands there; upgrade by
-            # reading the app's header through UI Automation if that ever happens.
-            since = 0 if desktop_showing(r["sid"]) else time.time() * 1000
+            since = time.time() * 1000
             uri = "claude://code/continue?session=" + urllib.parse.quote(rec[0])
             self.root.after(150, lambda: os.startfile(uri))
-            self.root.after(1300, lambda: desktop_showing(r["sid"], since) and paste())
+            self.root.after(600, lambda: self.paste_when_showing(r["sid"], since, paste))
             return
         uri = "vscode://anthropic.claude-code/open?" + urllib.parse.urlencode(
             {"session": r["sid"]}, quote_via=urllib.parse.quote)
         self.root.after(350, lambda: os.startfile(uri))
         self.root.after(1300, paste)
+
+    def paste_when_showing(self, sid, since, paste, tries=20):
+        """Paste once the Claude app's record says it switched to that chat, looking every
+        200 ms since a slower PC takes a while. The app records a switch only when it makes
+        one, so if the record never moves the chat was already on screen: paste if it is the
+        last one the app focused. shortcut: that last step trusts the record, upgrade by
+        reading the app's header through UI Automation if a paste ever lands elsewhere."""
+        if desktop_showing(sid, since) or (tries == 0 and desktop_showing(sid)):
+            self.root.after(250, paste)     # give the page a moment to draw its message box
+        elif tries > 0:
+            self.root.after(200, lambda: self.paste_when_showing(sid, since, paste, tries - 1))
 
     def paste_into(self, hwnd, tries=14, submit=None, back=None):
         """Press Ctrl+V once that window is in front. If it never is, nothing is pressed
