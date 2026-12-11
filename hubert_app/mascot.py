@@ -21,7 +21,7 @@ def _mix(a, b, t):
 
 
 def _bot_sample(x, y, col, state, bg, amber):
-    """Colour of the mascot at a point in the unit square."""
+    """Color of the mascot at a point in the unit square."""
     face, c = (31, 30, 29), None
     if _rr(x, y, .5, .13, .02, .07, .02) < 0 or math.hypot(x - .5, y - .075) < .055:
         c = _mix(col, (0, 0, 0), .15)                                   # antenna
@@ -59,7 +59,7 @@ _bot_pixels = {}
 
 
 def bot_pixels(color, state, px, bg, amber):
-    """The mascot as rows of colours (safe to compute on any thread; cached)."""
+    """The mascot as rows of colors (safe to compute on any thread; cached)."""
     key = (color, state, px, bg, amber)
     data = _bot_pixels.get(key)
     if data is None:
