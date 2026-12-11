@@ -115,8 +115,8 @@ class LayoutMixin:
         if sig != self.sig:
             self.sig = sig
             self.render(rows)
-        if not getattr(self, "menu_showing", False):
-            self.root.attributes("-topmost", True)   # (re-raising now would cover an open menu)
+        if not getattr(self, "menu_showing", False) and self.tag_pop is None:
+            self.root.attributes("-topmost", True)   # (re-raising now would cover an open menu or @ list)
 
     # ---- drawing ----------------------------------------------------------
     def render(self, rows):
@@ -183,6 +183,8 @@ class LayoutMixin:
             self.refocus = False
             entry.focus_force()
             entry.icursor("end")
+            if self.tag_reopen:
+                entry.after_idle(entry.resuggest)
 
     def text_font(self):
         """The message font as an object that can be measured."""

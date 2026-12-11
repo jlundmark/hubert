@@ -9,6 +9,7 @@ After installing, reload VS Code so open chats pick up the hooks.
 
 Using it
   Click a chat          see what it is doing, read or hear its last message, reply
+  Reply box             type @ to pick a chat to tag; Ctrl+Z / Ctrl+Y undo and redo
   Read aloud            Pause / Resume carry on where it left off; click a sentence
                         in the message to read from there
   Arrow icon            jump to that chat in VS Code

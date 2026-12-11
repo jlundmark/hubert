@@ -47,6 +47,8 @@ to paste, not pasted for you.
   Enter is only pressed when that chat is plainly the one showing and the chat is
   not waiting on a prompt of its own; otherwise the text is pasted and you send it there.
   The text is also left on the clipboard.
+  Type `@` there to pick another chat to tag from a list (arrow keys and Tab or Enter, or
+  click), and Ctrl+Z / Ctrl+Y undo and redo.
 - **Prompts stay in Hubert** when you are in the same VS Code window but on another
   chat's tab; they are handed to VS Code only when you are looking at that chat.
 - **Light and dark** themes, following Windows by default.
