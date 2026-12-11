@@ -19,7 +19,7 @@ to paste, not pasted for you.
 
 ## What it does
 
-- **One bot per chat**, each in its own colour, named like the VS Code tab. The face
+- **One bot per chat**, each in its own color, named like the VS Code tab. The face
   shows the state: open eyes (working), a `!` badge (needs you), a smile (finished),
   closed eyes (idle).
 - **Sorted by urgency**: needs you, finished, working, idle.
@@ -288,7 +288,7 @@ puts in its own folder.
 | Module in `hubert_app` | What it holds |
 |---|---|
 | `config` | Paths, the port, the voice list, the debug switch |
-| `theme` | Colours, icons, light and dark palettes |
+| `theme` | Colors, icons, light and dark palettes |
 | `win32` | Processes, top-level windows, key presses: every Windows call that is not the tray |
 | `transcripts` | Reading a chat's transcript: title, last message, tasks, activity |
 | `speech` | Turning a message into speakable text and mapping clicks to sentences |

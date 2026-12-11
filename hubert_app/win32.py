@@ -355,7 +355,7 @@ def take_focus(hwnd):
 
 
 def activate(hwnd):
-    """Bring a window forward, restoring it first if it is minimised."""
+    """Bring a window forward, restoring it first if it is minimized."""
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, SW_RESTORE)
     if user32.GetForegroundWindow() == hwnd:

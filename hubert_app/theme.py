@@ -1,6 +1,6 @@
-"""Colours, icons and the light/dark switch.
+"""Colors, icons and the light/dark switch.
 
-The colour names below are module attributes that apply_theme() replaces, so always read
+The color names below are module attributes that apply_theme() replaces, so always read
 them as theme.BG, theme.TEXT and so on, never with 'from theme import BG'."""
 import winreg
 
@@ -24,7 +24,7 @@ THEMES = {
 
 
 def mix(a, b, t):
-    """Colour a with a share t of colour b blended in."""
+    """Color a with a share t of color b blended in."""
     pair = [[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (a, b)]
     return "#%02x%02x%02x" % tuple(int(x + (y - x) * t) for x, y in zip(*pair))
 

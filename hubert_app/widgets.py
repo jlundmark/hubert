@@ -115,8 +115,8 @@ def corner_images(r, inside, outside, border=None):
 
 
 def round_corners(w, r, inside, outside, border=None):
-    """Round the corners of a box of colour `inside` that sits on `outside`. Call it after
-    the box's contents are in place, so the corners lie on top; call it again to recolour."""
+    """Round the corners of a box of color `inside` that sits on `outside`. Call it after
+    the box's contents are in place, so the corners lie on top; call it again to recolor."""
     images = corner_images(r, inside, outside, border)
     labels = getattr(w, "corners", None)
     if labels is None:

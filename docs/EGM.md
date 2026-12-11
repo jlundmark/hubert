@@ -12,7 +12,7 @@ Material for the README: the demo animation and the script that records it. `rec
 ## Invariants
 - Never reads or writes your Hubert settings: `config.CONFIG_DIR` points at a fresh temporary folder and `Hub.save_cfg` does nothing [docs/record_demo.py:config.CONFIG_DIR, app.Hub.save_cfg].
 - The window is forced to floating, muted, expanded, dark, at (120, 120) [docs/record_demo.py:hub.cfg.update].
-- The GIF is 440 px wide, 128 colours without dithering, looping forever [docs/record_demo.py:build].
+- The GIF is 440 px wide, 128 colors without dithering, looping forever [docs/record_demo.py:build].
 - `at_rest` expects a label reading "Allow" in the window and does not check for its absence [docs/record_demo.py:at_rest].
 
 ## Side Effects

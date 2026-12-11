@@ -334,7 +334,7 @@ class WindowMixin:
 
         paint(bg)
         b.bind("<Button-1>", lambda e: (cmd(), "break")[1])
-        b.bind("<Enter>", lambda e: paint(theme.mix(bg, fg, .12)))      # a small step toward the text colour
+        b.bind("<Enter>", lambda e: paint(theme.mix(bg, fg, .12)))      # a small step toward the text color
         b.bind("<Leave>", lambda e: paint(bg))
         return b
 

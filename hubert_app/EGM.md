@@ -39,7 +39,7 @@ The Hubert desktop app: a Tk window (floating or a pop-up from the taskbar corne
   - the ids of messages that failed before delivery go to `failed.txt`, and a later prompt carrying one gets a context telling that chat to ignore it.
 - Keystrokes are sent only to the window in front and only with no modifier held; Enter only when the target chat is plainly the one showing (for the Claude app, its own record says so) [actions.py:paste_into, press_enter, paste_when_showing]. `activate` taps Alt only when the window is not already in front [win32.py:activate].
 - A user-set chat name beats a generated title; a `custom-title` beats later `ai-title`s [state.py:read_session, transcripts.py:_Reader.feed].
-- Theme colours are read as `theme.X`, never imported by name, because `apply_theme` replaces them [theme.py].
+- Theme colors are read as `theme.X`, never imported by name, because `apply_theme` replaces them [theme.py].
 
 ## Side Effects
 - **Files**: reads `~/.claude/sessions/*.json`, transcripts under `~/.claude/projects`, `~/.claude/ide/*.lock`, and the Claude app's `local_*.json` records [state.py, transcripts.py, actions.py:desktop_records]. Writes `~/.hubert/config.json`, `hubert.log`, `failed.txt`, `speak.txt` and tray `.ico` files [window.py:save_cfg, config.py:log_line, mail.py:_finish, voice.py:start_speaking, window.py:build_ui].
