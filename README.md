@@ -236,7 +236,7 @@ Installed copy and settings live in `%USERPROFILE%\.hubert`:
 | `tray_*.ico` | Taskbar icons, generated at start |
 | `speak.txt`, `speak.txt.playing` | The message being read and its progress |
 | `speak.log` | Written only if Read aloud hits an error |
-| `hubert.log` | A line when Hubert starts and when it stops, and any error (each different one once), including a crash |
+| `hubert.log` | A line when Hubert starts and when it stops (Quit, its window closing, the installer), and any error (each different one once), including a crash. A start with no stop after it means something else ended it |
 
 The folder is in the user profile rather than `AppData` on purpose: apps installed
 from the Microsoft Store get a private copy of `AppData`, which would hide these files

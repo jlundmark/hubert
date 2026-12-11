@@ -152,6 +152,12 @@ def edit_settings(add):
 # ---------------------------------------------------------------- running copies
 def stop_running():
     """Stop Hubert and any read-aloud it started, so their files can be replaced."""
+    try:        # so hubert.log does not read like a crash: a start line with no stop line
+        with open(os.path.join(DEST, "hubert.log"), "a", encoding="utf-8") as f:
+            print(time.strftime("%Y-%m-%d %H:%M:%S"), "Hubert stopped: the installer replaces it",
+                  file=f)
+    except OSError:
+        pass
     scripts = [os.path.join(DEST, "hubert_speak.py")] + [os.path.join(d, "hub_speak.py")
                                                          for d in LEGACY_DIRS]
     powershell(
