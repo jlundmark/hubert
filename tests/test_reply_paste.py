@@ -35,7 +35,7 @@ class Stub:
 
 s = Stub()
 s.root = root
-s.paste_into = lambda h, tries=14, submit=None: app.Hub.paste_into(s, h, tries, submit)
+s.paste_into = lambda h, tries=14, submit=None, back=None: app.Hub.paste_into(s, h, tries, submit, back)
 r = {"sid": "abc", "entry": "claude-vscode", "base": "", "state": "needs"}
 out = []
 

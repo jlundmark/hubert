@@ -28,7 +28,8 @@ class ViewsMixin:
             nm = r["name"] if len(r["name"]) < 26 else r["name"][:24] + "…"
             l1 = tk.Label(card, text=nm, bg=theme.CARD, fg=theme.SUB, font=self.f_b, anchor="w")
             l1.pack(side="left")
-            l2 = tk.Label(card, text=r["line"], bg=theme.CARD, fg=theme.DIM, font=self.f_s, anchor="w")
+            line = ("@%s  \u00b7  %s" % (r["handle"], r["line"])) if r.get("handle") else r["line"]
+            l2 = tk.Label(card, text=line, bg=theme.CARD, fg=theme.DIM, font=self.f_s, anchor="w")
             l2.pack(side="left", padx=self.px(8))
             for w in (card, bot, l1, l2):
                 w.bind("<Button-1>", lambda e: self.select(sid))
@@ -77,7 +78,8 @@ class ViewsMixin:
             click += [pl, a, b, bar]
         else:
             place = "" if r["entry"] == "claude-vscode" else "  \u00b7  " + config.PLACES[r["entry"]][0]
-            where = tk.Label(mid, text=r["base"] + place, bg=theme.CARD, fg=theme.DIM, font=self.f_s,
+            tag = "@%s  \u00b7  " % r["handle"] if r.get("handle") else ""
+            where = tk.Label(mid, text=tag + r["base"] + place, bg=theme.CARD, fg=theme.DIM, font=self.f_s,
                     anchor="w")
             where.pack(fill="x")
             click.append(where)
@@ -101,15 +103,29 @@ class ViewsMixin:
         box = tk.Frame(card, bg=theme.INSET)
         box.pack(fill="x", padx=int(12 * k), pady=(0, int(12 * k)))
         pad = dict(padx=int(12 * k))
-        if p and p["type"] == "perm":
+        if p and p["type"] in ("perm", "send"):
             tk.Label(box, text=p["summary"][:400], bg=theme.INSET, fg=theme.TEXT, font=self.f_m, anchor="w",
                      justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(self.px(8), self.px(8)), **pad)
             bar = tk.Frame(box, bg=theme.INSET)
             bar.pack(fill="x", pady=(0, self.px(12)), **pad)
             self.button(bar, "Allow", lambda: self.decide(p, "allow"), primary=True)
             self.button(bar, "Deny", lambda: self.decide(p, "deny"))
-            self.button(bar, "In " + config.PLACES[r["entry"]][0],
-                        lambda: (self.decide(p, "pass"), self.open_session(r)))
+            if p["type"] == "perm":
+                self.button(bar, "In " + config.PLACES[r["entry"]][0],
+                            lambda: (self.decide(p, "pass"), self.open_session(r)))
+            widgets.round_corners(box, self.px(6), theme.INSET, theme.CARD)
+            return
+        note = r.get("note")
+        if not p and note:      # a message from another chat that could not be delivered
+            tk.Label(box, text=note["text"][:400], bg=theme.INSET, fg=theme.TEXT, font=self.f_n, anchor="w",
+                     justify="left", wraplength=self.wrap(60)).pack(fill="x", pady=(self.px(8), self.px(8)), **pad)
+            bar = tk.Frame(box, bg=theme.INSET)
+            bar.pack(fill="x", pady=(0, self.px(12)), **pad)
+            self.button(bar, "Send it" if r["entry"] == "claude-vscode" else "Copy & open",
+                        lambda: self.open_session(r, note["text"]), primary=True)
+            if r["entry"] != "claude-vscode":
+                tk.Label(box, text="Paste it into this chat there with Ctrl+V and its reply goes back.",
+                         bg=theme.INSET, fg=theme.DIM, font=self.f_s, anchor="w").pack(fill="x", pady=(0, self.px(8)), **pad)
             widgets.round_corners(box, self.px(6), theme.INSET, theme.CARD)
             return
         questions = p["questions"] if p else (r["tx"]["question"] or [])

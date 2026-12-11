@@ -83,21 +83,36 @@ class ActionsMixin:
                 self.shown_at = time.time() + 5     # keep the tray pop-up open meanwhile
             self.root.after(1300, lambda: self.paste_into(hwnd, submit=submit))
 
-    def paste_into(self, hwnd, tries=14, submit=None):
+    def paste_mail(self, r, text):
+        """Paste a message from another chat into an idle VS Code chat and press Enter, the
+        way a reply is sent, but leaving your own draft and reply bar alone."""
+        hwnd = win32.find_window(r)
+        if not hwnd or not copy_text(self.root, text):
+            return          # it stays "pasting" until Hubert shows it to you as waiting
+        before = win32.user32.GetForegroundWindow()
+        win32.activate(hwnd)
+        uri = "vscode://anthropic.claude-code/open?" + urllib.parse.urlencode(
+            {"session": r["sid"]}, quote_via=urllib.parse.quote)
+        self.root.after(350, lambda: os.startfile(uri))
+        # afterwards, back to whatever you were in, not to Hubert
+        back = (lambda: win32.take_focus(before)) if before and before != hwnd else (lambda: None)
+        self.root.after(1300, lambda: self.paste_into(hwnd, submit=r["sid"], back=back))
+
+    def paste_into(self, hwnd, tries=14, submit=None, back=None):
         """Press Ctrl+V once that window is in front. If it never is, nothing is pressed
         and the reply simply stays on the clipboard. With submit (a chat id) Enter follows."""
         held = win32.any_held((win32.VK_SHIFT, win32.VK_ALT, win32.VK_LWIN, win32.VK_RWIN))
         if win32.user32.GetForegroundWindow() != hwnd or held:      # those would change the key
             if tries > 0:
-                self.root.after(150, lambda: self.paste_into(hwnd, tries - 1, submit))
+                self.root.after(150, lambda: self.paste_into(hwnd, tries - 1, submit, back))
             elif submit:
                 self.send_unsure()
             return
         win32.tap(win32.VK_CONTROL, win32.VK_V)
         if submit:
-            self.root.after(400, lambda: self.press_enter(hwnd, submit))
+            self.root.after(400, lambda: self.press_enter(hwnd, submit, back))
 
-    def press_enter(self, hwnd, sid):
+    def press_enter(self, hwnd, sid, back=None):
         """Submit the pasted reply, but only if that chat is plainly the one in front."""
         with self.lock:
             s, sessions = self.sessions.get(sid), list(self.sessions.values())
@@ -111,7 +126,7 @@ class ActionsMixin:
             self.dirty()
             return
         win32.tap(win32.VK_RETURN)
-        self.root.after(300, self.come_back)
+        self.root.after(300, back or self.come_back)
 
     def come_back(self):
         self.shown_at = time.time()

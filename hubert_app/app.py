@@ -3,10 +3,10 @@ import json
 import os
 import threading
 
-from . import actions, config, layout, state, toast, views, voice, window
+from . import actions, config, layout, mail, state, toast, views, voice, window
 
 
-class Hub(state.StateMixin, window.WindowMixin, toast.ToastMixin, layout.LayoutMixin,
+class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin, layout.LayoutMixin,
           views.ViewsMixin, voice.VoiceMixin, actions.ActionsMixin):
     """All of Hubert's state. Each mixin adds the methods for one concern and keeps no
     state of its own; everything they share is set up here."""
@@ -17,6 +17,13 @@ class Hub(state.StateMixin, window.WindowMixin, toast.ToastMixin, layout.LayoutM
         self.host_cache = {}    # (pid, start) -> programs a terminal chat runs inside
         self.hook = {}          # sid -> {"kind","msg","at"}
         self.pending = []       # permission requests / questions held for an answer
+        self.handles = {}       # sid -> @handle, kept while Hubert runs
+        self.seen = {}          # sid -> when the poller last saw that chat
+        self.aliases = {}       # an earlier handle of a renamed chat -> sid
+        self.mail = []          # messages between chats on their way (see mail.py)
+        self.allowed = set()    # (from sid, to sid) pairs you allowed to message
+        self.exchanges = {}     # (from sid, to sid) -> messages sent since your last prompt in "from"
+        self.notes = {}         # sid -> a message waiting for you to pass on to a chat Hubert can't wake
         self.prev_status = {}
         self.unseen = set()     # finished, not looked at yet
         self.prev_state = {}

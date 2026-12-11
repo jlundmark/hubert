@@ -30,6 +30,7 @@ class StateMixin:
                 found[s["sid"]] = s
         with self.lock:
             self.sessions = found
+            self.assign_handles(found)
             # events for chats that never showed up (or are long gone) are not kept
             cutoff = time.time() - 60
             self.hook = {sid: h for sid, h in self.hook.items() if sid in found or h["at"] > cutoff}
@@ -71,6 +72,7 @@ class StateMixin:
         return {
             "sid": sid, "pid": pid, "cwd": cwd, "base": bases[cwd],
             "name": name or tx["title"] or d.get("name") or bases[cwd], "entry": entry,
+            "titled": bool(name or tx["title"]),     # a name of its own, not just its folder
             "hosts": hosts,
             "status": d.get("status") or "idle", "waiting": d.get("waitingFor"),
             "started": d.get("startedAt") or 0,
@@ -81,9 +83,10 @@ class StateMixin:
 
     # ---- hook events (HTTP threads) --------------------------------------
     def on_event(self, d):
+        """Note a hook event. Returns what that hook should tell Claude, if anything."""
         sid = d.get("session_id")
         if not sid:
-            return
+            return {}
         ev = d.get("hook_event_name")
         sent = self.sending
         if ev == "UserPromptSubmit" and sent and sent["sid"] == sid and sent["state"] == "sending":
@@ -98,23 +101,27 @@ class StateMixin:
             elif nt == "idle_prompt":
                 with self.lock:
                     if (self.hook.get(sid) or {}).get("kind") == "done":
-                        return
+                        return {}
                 kind = "done"
             else:
-                return
+                return {}
         elif ev == "Stop":
             kind, msg = "done", d.get("last_assistant_message") or ""
         elif ev == "SessionEnd":
             kind = "ended"
         with self.lock:
+            out = self.mail_event(sid, ev, d)
+            if out.get("block"):
+                kind = "working"        # it carries on with a message instead of stopping
             self.hook[sid] = {"kind": kind, "msg": msg, "at": time.time(),
                               "transcript": d.get("transcript_path")}
             # the turn is over: anything we were holding is stale
             for p in self.pending:
                 if (ev in ("Stop", "SessionEnd", "UserPromptSubmit") and p["sid"] == sid
-                        and p["decision"] is None):
+                        and p["decision"] is None and p["type"] != "send"):
                     p["decision"] = "pass"
                     p["event"].set()
+        return out
 
     def on_hold(self, d, kind):
         """A hook is waiting for you: a permission request or a question."""
@@ -193,6 +200,7 @@ class StateMixin:
             sessions = dict(self.sessions)
             hooks = dict(self.hook)
             pending = list(self.pending)
+            handles, notes = dict(self.handles), dict(self.notes)
         rows = []
         for sid, s in sorted(sessions.items(), key=lambda kv: kv[1]["started"]):
             h = hooks.get(sid) or {}
@@ -215,6 +223,10 @@ class StateMixin:
             hook_fresh = h.get("at", 0) * 1000 >= s["at"] - 2000
             if pend and pend["type"] == "perm":
                 state, line = "needs", "needs permission"
+            elif pend and pend["type"] == "send":
+                state, line = "needs", "a chat wants to send it a message"
+            elif sid in notes:
+                state, line = "needs", notes[sid]["line"]
             elif pend or tx["question"]:
                 state, line = "needs", "asks a question"
             elif s["waiting"] or (h.get("kind") == "needs" and hook_fresh):
@@ -225,7 +237,8 @@ class StateMixin:
                 state, line = "done", "finished · ready for you"
             else:
                 state, line = "idle", "idle · %s" % transcripts.ago(s["at"])
-            rows.append(dict(s, state=state, line=line, pend=pend,
+            rows.append(dict(s, state=state, line=line, pend=pend, handle=handles.get(sid, ""),
+                             note=notes.get(sid),
                              color=self.color_for(sid, sessions)))
         for sid in list(self.prev_status):
             if sid not in sessions:

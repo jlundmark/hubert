@@ -71,7 +71,8 @@ for n, (entry, extra) in enumerate([("claude-vscode", {}), ("claude-desktop", {}
 app.Hub.save_cfg = lambda self: None
 hub = app.Hub.__new__(app.Hub)
 import threading
-hub.lock, hub.hook, hub.sessions, hub.host_cache = threading.Lock(), {}, {}, {}
+hub.lock, hub.hook, hub.sessions, hub.host_cache, hub.handles = threading.Lock(), {}, {}, {}, {}
+hub.seen, hub.aliases = {}, {}
 seen = []
 for n in range(8):
     for f in os.listdir(tmp):

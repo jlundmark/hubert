@@ -1,6 +1,8 @@
 """The local listener the hooks talk to, and the program's entry point."""
 import json
 import os
+import select
+import socket
 import subprocess
 import sys
 import threading
@@ -15,6 +17,15 @@ def make_handler(hub):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def hung_up(self):
+            """Has the client closed its end? (It sends nothing more while it waits.)"""
+            try:
+                if not select.select([self.connection], [], [], 0)[0]:
+                    return False
+                return not self.connection.recv(1, socket.MSG_PEEK)
+            except OSError:
+                return True
 
         def do_POST(self):
             if self.headers.get("Origin"):      # a web page; the hooks never send this
@@ -33,7 +44,9 @@ def make_handler(hub):
             elif self.path == "/question":
                 out = {"decision": hub.on_hold(d, "ask")}
             elif self.path == "/event":
-                hub.on_event(d)
+                out = hub.on_event(d) or out
+            elif self.path == "/send":
+                out = hub.on_send(d, self.hung_up)       # waits for the other chat's reply
             elif self.path == "/show":
                 hub.show_req = True
             body = json.dumps(out).encode()

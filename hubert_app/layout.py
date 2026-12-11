@@ -44,7 +44,7 @@ class LayoutMixin:
         # You switched to the window yourself: hand the prompt back to it.
         for p in pending:
             s = sessions.get(p["sid"])
-            if s and time.time() - p["at"] > 1.5 and self.host_in_front(s):
+            if s and p["type"] != "send" and time.time() - p["at"] > 1.5 and self.host_in_front(s):
                 self.decide(p, "pass")
         sent = self.sending
         if sent:
@@ -66,6 +66,7 @@ class LayoutMixin:
             self.restyle()
         if self.speaker and self.speaker[1].poll() is not None:
             self.speaker, self.speak_paused = None, None
+        self.mail_tick()
         rows = self.compute()
         if self.tray:
             n = {}
@@ -108,7 +109,7 @@ class LayoutMixin:
             self.selected = None
         sig = (self.cfg["collapsed"], self.selected, self.confirm_end,
                self.cfg.get("voice"), tuple(
-            (r["sid"], r["state"], r["name"], r["line"], r["color"], r["tx"]["text"][:600],
+            (r["sid"], r["state"], r["name"], r.get("handle"), r["line"], r["color"], r["tx"]["text"][:600],
              json.dumps([r["tx"]["tasks"], r["tx"]["activity"]]),
              r["pend"] and (r["pend"]["id"], json.dumps(r["pend"]["picks"]))) for r in rows))
         if sig != self.sig:
