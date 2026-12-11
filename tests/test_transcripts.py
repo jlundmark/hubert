@@ -49,6 +49,19 @@ assert tx["current"] == "$ npm test" and tx["question"] is None
 assert [(a["t"], a["done"]) for a in tx["activity"]] == [("$ npm test", False)], tx["activity"]
 print("title, message, tasks, running command: ok")
 
+# a name you gave the chat wins, even when Claude Code writes its own title again afterwards
+named = path + ".named"
+with open(named, "w", encoding="utf-8") as f:
+    for e in ({"type": "custom-title", "customTitle": "compatible TVs"},
+              {"type": "ai-title", "aiTitle": "Claude in Chrome compatible TVs"}):
+        f.write(json.dumps(e) + "\n")
+assert transcripts.read_transcript(named)["title"] == "compatible TVs"
+with open(named, "a", encoding="utf-8") as f:
+    f.write(json.dumps({"type": "custom-title", "customTitle": "TV list"}) + "\n")
+assert transcripts.read_transcript(named)["title"] == "TV list"   # renamed again: the newest name
+os.remove(named)
+print("your name beats the generated title: ok")
+
 # only the new lines are read, and what was read before is kept
 before = transcripts._tx_cache[path].offset
 assert before == os.path.getsize(path)
