@@ -100,7 +100,7 @@ class MailMixin:
         while todo:
             x = todo.pop()
             for m in self.mail:
-                if m["frm"] == x and m["to"] not in seen:
+                if m["frm"] == x and m["to"] not in seen and not (m.get("oneway") and m["state"] == "delivered"):
                     if m["to"] == b:
                         return True
                     seen.add(m["to"])
@@ -162,7 +162,9 @@ class MailMixin:
                 return {"error": "A message to @%s is still waiting for its reply." % h}
             incoming = next((m for m in self.mail if m["to"] == frm and m["state"] == "delivered"), None)
             chain = (incoming["chain"] if incoming else []) + [frm]
-            if sid in chain or self.waits_on(sid, frm):
+            # the sender of a one-way message is not waiting, so it may be messaged back
+            back = incoming and incoming.get("oneway") and sid == incoming["frm"]
+            if (sid in chain and not back) or self.waits_on(sid, frm):
                 return {"error": "@%s is waiting on this chat, so it cannot take a message now. "
                                  "Put your question in your reply instead." % h}
             if len(chain) > MAX_HOPS:
@@ -226,7 +228,7 @@ class MailMixin:
 
     def _delivered(self, m, via):
         m["state"], m["via"], m["t"] = "delivered", via, time.time()
-        if m["oneway"]:
+        if m.get("oneway"):
             m["event"].set()        # its sender only waits for this
 
     def wrapped(self, m):

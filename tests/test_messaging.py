@@ -160,6 +160,19 @@ hook("Stop", session_id="B", stop_hook_active=True, last_assistant_message="note
 assert not hub.mail
 m_id = out["reason"].split("id ")[1][:10]
 assert m_id not in hub.failed                                     # delivered: never stale
+# while on a one-way message, the chat may message its sender back: that one is not waiting
+p = start("A", "fix-the-invoice", "FYI again", extra=("--no-reply",))
+wait_for(lambda: hub.mail and hub.mail[0]["state"] == "queued", "one-way queued")
+hook("Stop", session_id="B", last_assistant_message="mine")
+assert result(p)[0] == 0
+p = start("B", "plan-the-release", "thanks, one question back")
+wait_for(lambda: any(m["frm"] == "B" for m in hub.mail), "B's message to A taken")
+with hub.lock:
+    back = next(m for m in hub.mail if m["frm"] == "B")
+    hub._finish(back, reply="answer")
+assert result(p) == (0, "answer\n")
+hook("Stop", session_id="B", stop_hook_active=True, last_assistant_message="done")
+assert not hub.mail
 print("one-way: ok")
 
 # ---- interrupted by another prompt
