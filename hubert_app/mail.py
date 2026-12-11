@@ -182,6 +182,7 @@ class MailMixin:
                              "event": threading.Event(), "decision": None, "at": time.time()}
                 self.pending.append(m["card"])
                 self.show_req = True        # bring Hubert forward: you are waiting on this click
+                self.show_sid = sid         # on the chat whose view shows the card
             self.mail.append(m)
         end = time.time() + wait
         while not m["event"].wait(min(1, max(0, end - time.time()))) and time.time() < end:

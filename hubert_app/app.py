@@ -52,6 +52,7 @@ class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin
         self.sig = None
         self.first = True
         self.show_req = False
+        self.show_sid = None    # the chat a new Allow / Deny card is on, to switch the view to it
         self.cfg = {"x": 60, "y": 60, "collapsed": False, "muted": False, "voice": 0, "theme": "auto",
                 "tray": False, "anchor": "top"}
         try:
