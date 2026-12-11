@@ -128,7 +128,9 @@ When you type `@`, Claude Code opens its file list. Press Esc so it doesn't repl
 The chat you typed in is told how to reach the tagged one, and it runs `hubert_send.py`,
 which waits up to 8 minutes for the answer. The other chat works on the message, and its
 reply comes back as the command's output. The first chat can send again after each reply,
-so the two can work through a problem together.
+so the two can work through a problem together. For a message that needs no answer, the
+chat adds `--no-reply`: the command returns as soon as the message is delivered, and the
+other chat is told nothing it says goes back.
 
 - **Delivery.** A busy chat gets the message when it would otherwise stop: Hubert's Stop
   hook tells it to carry on with the message. An idle chat in VS Code or the Claude app

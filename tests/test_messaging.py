@@ -74,11 +74,12 @@ def ticker():
 threading.Thread(target=ticker, daemon=True).start()
 
 
-def send(frm, to, text, timeout=20, port=None):
+def send(frm, to, text, timeout=20, port=None, extra=()):
     """hubert_send.py in its own process, as an agent's Bash tool runs it. Returns a Popen."""
     code = ("import sys; sys.path.insert(0, %r); import hubert_send as h; h.PORT = %d; "
             "sys.exit(h.main(sys.argv[1:]))" % (REPO, port or PORT))
-    return subprocess.Popen([sys.executable, "-c", code, "--from", frm, "--to", to, "--timeout", str(timeout)],
+    return subprocess.Popen([sys.executable, "-c", code, "--from", frm, "--to", to, "--timeout", str(timeout),
+                             *extra],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
 
@@ -146,6 +147,20 @@ hook("Stop", session_id="B", stop_hook_active=False, last_assistant_message="unr
 code, text = result(p)
 assert code == 1 and "reload" in text, text                      # never passed off as the reply
 print("remembered, one in flight, old hooks: ok")
+
+# ---- one-way: the sender is released on delivery; the chat's answer goes nowhere
+p = start("A", "fix-the-invoice", "FYI: tests are green", extra=("--no-reply",))
+wait_for(lambda: hub.mail and hub.mail[0]["state"] == "queued", "one-way queued")
+out = hook("Stop", session_id="B", last_assistant_message="mine")
+assert "one-way" in out["reason"] and "sent back" in out["reason"] and "FYI" in out["reason"], out
+code, text = result(p)
+assert code == 0 and text.startswith("Delivered to @fix-the-invoice"), (code, text)
+assert hub.mail and hub.mail[0]["state"] == "delivered"          # still counted until its turn ends
+hook("Stop", session_id="B", stop_hook_active=True, last_assistant_message="noted")
+assert not hub.mail
+m_id = out["reason"].split("id ")[1][:10]
+assert m_id not in hub.failed                                     # delivered: never stale
+print("one-way: ok")
 
 # ---- interrupted by another prompt
 p = start("A", "fix-the-invoice", "fourth")

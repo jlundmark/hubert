@@ -26,12 +26,15 @@ def main(argv=None):
     p.add_argument("--from", dest="frm", required=True, help="your own session id")
     p.add_argument("--to", required=True, help="the chat's @handle or name, as Hubert shows it")
     p.add_argument("--timeout", type=float, default=480, help="seconds to wait for the reply")
+    p.add_argument("--no-reply", action="store_true",
+                   help="one-way: return once it is delivered, and do not wait for an answer")
     p.add_argument("message", nargs="?")
     a = p.parse_args(argv)
     text = a.message if a.message is not None else sys.stdin.buffer.read().decode("utf-8", "replace")
     if not text.strip():
         return fail("nothing to send.")
-    body = json.dumps({"from": a.frm, "to": a.to, "text": text, "timeout": a.timeout})
+    body = json.dumps({"from": a.frm, "to": a.to, "text": text, "timeout": a.timeout,
+                       "oneway": a.no_reply})
     c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=0.5)   # a closed port refuses slowly
     try:
         try:
