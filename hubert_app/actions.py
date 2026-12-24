@@ -5,8 +5,9 @@ import os
 import time
 import tkinter as tk
 import urllib.parse
+from tkinter import filedialog
 
-from . import config, win32
+from . import attachments, config, win32
 
 
 def copy_text(root, text):
@@ -79,7 +80,52 @@ class ActionsMixin:
         if self.selected == r["sid"]:
             self.selected = None
 
-    def open_session(self, r, prompt=""):
+    def attach(self, sid, paths):
+        mine = self.attached.setdefault(sid, [])
+        mine.extend(p for p in (os.path.normpath(p) for p in paths) if p not in mine)
+        if not mine:
+            self.attached.pop(sid, None)
+        self.refocus = True
+        self.dirty()
+
+    def pick_attachments(self, sid):
+        """The + above the reply box: pick images or notes to go with the reply. The tray
+        pop-up would hide once the picker is in front, so it stays while the picker is open
+        and takes the keyboard back afterwards."""
+        self.picking = True
+        try:
+            got = filedialog.askopenfilenames(parent=self.root, title="Attach to your reply",
+                                              filetypes=attachments.PICK_TYPES)
+        finally:
+            self.picking = False
+        self.shown_at = time.time()
+        win32.take_focus(self.my_hwnd)
+        self.attach(sid, got)
+
+    def paste_attachment(self, sid):
+        """Ctrl+V in the reply box: attach a copied image, screenshot or files. "break" stops
+        the usual text paste; text on the clipboard is pasted as usual."""
+        got = attachments.from_clipboard()
+        if not got:
+            return None
+        self.attach(sid, got)
+        return "break"
+
+    def remove_attachment(self, sid, path):
+        mine = self.attached.get(sid, [])
+        if path in mine:
+            mine.remove(path)
+        if not mine:
+            self.attached.pop(sid, None)
+        self.dirty()
+
+    def give_back(self, sent):
+        """A send we could not confirm: put its text and attachments back in the reply box."""
+        self.drafts.setdefault(sent["sid"], sent["text"])
+        if sent.get("files"):
+            self.attached.setdefault(sent["sid"], list(sent["files"]))
+
+    def open_session(self, r, prompt="", files=()):
         """Bring the window that chat lives in forward. In VS Code and the Claude app that
         exact chat is opened and a reply is pasted in; in a terminal Hubert cannot pick the
         chat, so a reply is only copied for you to paste."""
@@ -90,9 +136,11 @@ class ActionsMixin:
             win32.activate(hwnd)
         # VS Code will not fill a prompt into a chat that is already open, so a reply always
         # goes on the clipboard: pasted for you where Hubert can open the chat, left elsewhere.
-        text = prompt.strip()
+        draft, files = prompt.strip(), list(files)
+        text = attachments.with_attachments(draft, files)
         if text and copy_text(self.root, text):
             self.drafts.pop(r["sid"], None)
+            self.attached.pop(r["sid"], None)
         else:
             text = ""
         rec = desktop_records().get(r["sid"]) if r["entry"] == "claude-desktop" else None
@@ -109,7 +157,7 @@ class ActionsMixin:
         if text and hwnd:
             # Enter is only pressed for a chat that is not waiting on a prompt of its own
             submit = r["sid"] if r.get("state") != "needs" else None
-            self.sending = {"sid": r["sid"], "text": text, "at": time.time(),
+            self.sending = {"sid": r["sid"], "text": draft, "files": files, "at": time.time(),
                             "state": "sending" if submit else "pasted"}
             if submit:
                 self.shown_at = time.time() + 5     # keep the tray pop-up open meanwhile
@@ -194,5 +242,5 @@ class ActionsMixin:
     def send_unsure(self):
         if self.sending and self.sending["state"] == "sending":
             self.sending.update(state="unsure", at=time.time())
-            self.drafts.setdefault(self.sending["sid"], self.sending["text"])
+            self.give_back(self.sending)
         self.dirty()

@@ -49,6 +49,14 @@ to paste, not pasted for you.
   The text is also left on the clipboard.
   Type `@` there to pick another chat to tag from a list (arrow keys and Tab or Enter, or
   click), and Ctrl+Z / Ctrl+Y undo and redo.
+- **Attachments**: paste a screenshot, a copied image or files copied in Explorer into
+  the reply box with Ctrl+V, or click **+ Attach** above it to pick images (PNG, JPG,
+  GIF, WebP) or `.md` and `.txt` notes. Each one is listed by name above the box, with × to drop it.
+  Copied text still pastes as text. They go as each file's full path at the end of your
+  reply, and the chat opens them from there, so this works in VS Code, the Claude app
+  and a terminal alike. A pasted image is first saved as a PNG in
+  `%USERPROFILE%\.hubert\pasted` (kept 14 days). A file outside the chat's project folder
+  may make the chat ask permission to read it.
 - **Prompts stay in Hubert** when you are in the same VS Code window but on another
   chat's tab; they are handed to VS Code only when you are looking at that chat.
 - **Light and dark** themes, following Windows by default.

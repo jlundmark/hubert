@@ -94,7 +94,7 @@ win32.activate = lambda h: front.append(h)
 
 
 class Stub:
-    unseen, drafts = set(), {"s1": "draft"}
+    unseen, drafts, attached = set(), {"s1": "draft"}, {}
 
     def dirty(self):
         pass

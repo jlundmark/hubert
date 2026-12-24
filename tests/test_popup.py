@@ -6,7 +6,8 @@ import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
-from hubert_app import app, config, server, theme, win32
+import tkinter as tk
+from hubert_app import actions, app, config, server, theme, win32
 
 look = sys.argv[1] if len(sys.argv) > 1 else "dark"
 config.PORT = 47899                       # leave the installed copy alone
@@ -144,6 +145,40 @@ def step5(hub, sid):
         state = now[0]["state"] if now else "?"
         out.append(("real state change raises a pop-up", hub.toast is not None and hub.toast["sid"] == sid, state)); print(out[-1], flush=True)
     out.append(("stale pop-up was replaced or removed", hub.toast is None or hub.toast["sid"] != "gone")); print(out[-1], flush=True)
+    pick(hub)
+
+
+def pick(hub):
+    """+ Attach in taskbar mode: Hubert stays up while the file picker is in front."""
+    hub.show_popup()
+    hub.root.update()
+    during = []
+
+    def picker(**kw):           # stands in for the Windows file picker: in front for 2.5 s
+        w = tk.Toplevel(hub.root)
+        w.geometry("300x100+300+300")
+        w.update()
+        win32.take_focus(int(w.wm_frame(), 16))
+        end = time.time() + 2.5
+        while time.time() < end:
+            hub.root.update()
+            time.sleep(0.05)
+        during.append((fg() != hub.my_hwnd, hub.popup is not None and hub.root.state() == "normal"))
+        w.destroy()
+        return (r"C:\pics\site.png",)
+
+    real = actions.filedialog.askopenfilenames
+    actions.filedialog.askopenfilenames = picker
+    hub.pick_attachments("pick-test")
+    actions.filedialog.askopenfilenames = real
+    out.append(("Hubert stays up while the picker is in front", during == [(True, True)], during)); print(out[-1], flush=True)
+    hub.root.after(2000, lambda: pick2(hub))
+
+
+def pick2(hub):
+    out.append(("and afterwards, with the file attached", hub.popup is not None and hub.root.state() == "normal"
+                and hub.attached.pop("pick-test", None) == [r"C:\pics\site.png"], (hub.popup, fg() == hub.my_hwnd)))
+    print(out[-1], flush=True)
     finish(hub)
 
 
