@@ -20,7 +20,7 @@ have = set(os.listdir(I.DEST))
 assert set(I.FILES) <= have and "config.json" in have, have       # settings are left alone
 assert I.PACKAGE + ".new" not in have, have
 modules = set(os.listdir(package))
-want = {f for f in os.listdir(os.path.join(REPO, I.PACKAGE)) if f.endswith(".py")}
+want = set(os.listdir(os.path.join(REPO, I.PACKAGE))) - {"__pycache__"}     # its modules and EGM.md
 assert modules == want, modules ^ want                            # no stale module, no __pycache__
 
 # the copy starts on its own, away from the repository
