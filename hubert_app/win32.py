@@ -4,6 +4,7 @@ import ctypes
 import os
 import re
 import subprocess
+import time
 from ctypes import wintypes
 
 user32 = ctypes.windll.user32
@@ -362,3 +363,62 @@ def activate(hwnd):
         return      # a lone Alt in front would open its menu, and the paste would go there
     tap(VK_ALT)     # Windows only lets a program take the foreground after a key press
     user32.SetForegroundWindow(hwnd)
+
+
+# ---- the clipboard, read for Ctrl+V in the reply box -----------------------------
+CF_DIB, CF_UNICODETEXT, CF_HDROP = 8, 13, 15
+shell32 = ctypes.windll.shell32
+user32.OpenClipboard.argtypes = [wintypes.HWND]
+user32.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
+user32.GetClipboardData.restype = wintypes.HANDLE
+user32.GetClipboardData.argtypes = [wintypes.UINT]
+user32.RegisterClipboardFormatW.restype = wintypes.UINT
+user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalLock.argtypes = [wintypes.HANDLE]
+kernel32.GlobalUnlock.argtypes = [wintypes.HANDLE]
+kernel32.GlobalSize.restype = ctypes.c_size_t
+kernel32.GlobalSize.argtypes = [wintypes.HANDLE]
+shell32.DragQueryFileW.restype = wintypes.UINT
+shell32.DragQueryFileW.argtypes = [wintypes.HANDLE, wintypes.UINT, wintypes.LPWSTR, wintypes.UINT]
+
+
+def _clip_bytes(fmt):
+    h = user32.GetClipboardData(fmt)
+    p = kernel32.GlobalLock(h) if h else None
+    if not p:
+        return None
+    try:
+        return ctypes.string_at(p, kernel32.GlobalSize(h))
+    finally:
+        kernel32.GlobalUnlock(h)
+
+
+def read_clipboard():
+    """What is on the clipboard: {"files": [...]} for files copied in Explorer, "text": True
+    when there is text, "png" bytes when an app put a PNG there, "dib" bytes for any picture.
+    Empty when another program holds the clipboard open."""
+    for _ in range(5):
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.03)
+    else:
+        return {}
+    try:
+        out = {"text": bool(user32.IsClipboardFormatAvailable(CF_UNICODETEXT))}
+        h = user32.GetClipboardData(CF_HDROP) if user32.IsClipboardFormatAvailable(CF_HDROP) else None
+        if h:
+            files = []
+            for i in range(shell32.DragQueryFileW(h, 0xFFFFFFFF, None, 0)):
+                buf = ctypes.create_unicode_buffer(shell32.DragQueryFileW(h, i, None, 0) + 1)
+                shell32.DragQueryFileW(h, i, buf, len(buf))
+                files.append(buf.value)
+            out["files"] = files
+        png = user32.RegisterClipboardFormatW("PNG")
+        if png and user32.IsClipboardFormatAvailable(png):
+            out["png"] = _clip_bytes(png)
+        if user32.IsClipboardFormatAvailable(CF_DIB):
+            out["dib"] = _clip_bytes(CF_DIB)
+        return out
+    finally:
+        user32.CloseClipboard()

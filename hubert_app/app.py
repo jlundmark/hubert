@@ -39,7 +39,7 @@ class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin
         self.speak_loading, self.speak_marker = False, ""
         self.speak_marks, self.hl_done, self.speak_stamp, self.speak_ui = [], None, 0, None
         self.foot, self.foot_h = None, 0   # the reply bar pinned under the chat view
-        self.sending = None     # a reply on its way: {"sid", "text", "at", "state"}
+        self.sending = None     # a reply on its way: {"sid", "text", "files", "at", "state"}
         self.refocus = False    # put the cursor back in the reply box on the next redraw
         self.speak_paused = None    # when the reading was paused
         self.speak_pausable = True  # False for the built-in Windows voice
@@ -49,6 +49,8 @@ class Hub(state.StateMixin, mail.MailMixin, window.WindowMixin, toast.ToastMixin
         self.msg_box = None     # (key, Text widget) of the message being shown
         self.msg_pos = (None, 0.0)
         self.drafts = {}
+        self.attached = {}      # sid -> paths of files attached to the reply
+        self.picking = False    # the + file picker is open: the tray pop-up stays meanwhile
         self.sig = None
         self.first = True
         self.show_req = False

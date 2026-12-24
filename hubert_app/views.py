@@ -1,4 +1,5 @@
 """What is drawn: the chat cards, held prompts and the chat view."""
+import os
 import re
 import time
 import tkinter as tk
@@ -258,10 +259,18 @@ class ViewsMixin:
         tk.Frame(foot, bg=theme.CARD_HI, height=1).pack(fill="x")
         sec = tk.Frame(foot, bg=theme.BG)
         sec.pack(fill="x", padx=int(12 * k), pady=(0, int(8 * k)))
-        heading("Reply")
+        sid = r["sid"]
+        top = tk.Frame(sec, bg=theme.BG)
+        top.pack(fill="x", pady=(self.px(12), self.px(4)))
+        tk.Label(top, text="Reply", bg=theme.BG, fg=theme.DIM, font=self.f_s, anchor="w").pack(side="left")
+        plus = tk.Label(top, text="+ Attach", bg=theme.BG, fg=theme.SUB, font=self.f_s, cursor="hand2")
+        plus.pack(side="right")
+        plus.bind("<Button-1>", lambda e: self.pick_attachments(sid))
+        plus.bind("<Enter>", lambda e: plus.config(fg=theme.TEXT))
+        plus.bind("<Leave>", lambda e: plus.config(fg=theme.SUB))
         box = tk.Frame(sec, bg=theme.BG)
         box.pack(fill="x")
-        sid = r["sid"]
+        send = lambda: self.open_session(r, self.drafts.get(sid, ""), self.attached.get(sid, ()))
         var = tk.StringVar(value=self.drafts.get(sid, ""))
         var.trace_add("write", lambda *a: self.draft_changed(sid, var.get()))
         field = tk.Frame(box, bg=theme.INSET)     # the box drawn round the text field
@@ -270,9 +279,9 @@ class ViewsMixin:
                          insertbackground=theme.TEXT, font=self.f_n)
         entry.pack(fill="x", ipady=self.px(6), padx=self.px(8))
         widgets.round_corners(field, self.px(6), theme.INSET, theme.BG)
-        entry.bind("<Return>", lambda e: self.pick_tag(entry, var) or
-                   self.open_session(r, self.drafts.get(sid, "")))
+        entry.bind("<Return>", lambda e: self.pick_tag(entry, var) or send())
         entry.bind("<Button-1>", lambda e: entry.focus_force())
+        entry.bind("<<Paste>>", lambda e: self.paste_attachment(sid))     # an image or files attach
         entry.bind("<Control-z>", lambda e: self.undo_draft(sid, var, redo=False))
         for key in ("<Control-y>", "<Control-Z>"):      # Ctrl+Shift+Z arrives as Control-Z
             entry.bind(key, lambda e: self.undo_draft(sid, var, redo=True))
@@ -287,8 +296,19 @@ class ViewsMixin:
         entry.resuggest = lambda: self.suggest_tags(entry, var, sid)
         in_editor = r["entry"] in config.SENDABLE
         where = config.PLACES[r["entry"]][1]
-        self.button(box, "Send" if in_editor else "Copy & open",
-                    lambda: self.open_session(r, self.drafts.get(sid, "")), primary=True)
+        self.button(box, "Send" if in_editor else "Copy & open", send, primary=True)
+        if self.attached.get(sid):         # listed above the box, one to a line
+            chips = tk.Frame(sec, bg=theme.BG)
+            chips.pack(fill="x", pady=(0, self.px(4)), before=box)
+            for path in self.attached[sid]:
+                chip = tk.Frame(chips, bg=theme.CARD_HI)
+                chip.pack(anchor="w", pady=(0, self.px(2)))
+                tk.Label(chip, text=os.path.basename(path), bg=theme.CARD_HI, fg=theme.TEXT,
+                         font=self.f_s, padx=self.px(6)).pack(side="left")
+                x = tk.Label(chip, text="\u00d7", bg=theme.CARD_HI, fg=theme.DIM, font=self.f_s,
+                             padx=self.px(4), cursor="hand2")
+                x.pack(side="left")
+                x.bind("<Button-1>", lambda e, p=path: self.remove_attachment(sid, p))
         sent = self.sending if self.sending and self.sending["sid"] == sid else None
         note, tone = "Sends your reply to this chat %s and brings you back here." % where, theme.DIM
         if sent:

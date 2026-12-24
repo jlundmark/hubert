@@ -59,7 +59,7 @@ class LayoutMixin:
                 self.dirty()
             elif sent["state"] == "sending" and age > 9:
                 sent["state"], sent["at"] = "unsure", time.time()
-                self.drafts.setdefault(sent["sid"], sent["text"])    # give the text back
+                self.give_back(sent)
                 self.dirty()
             elif sent["state"] != "sending" and age > (4 if sent["state"] == "sent" else 25):
                 self.sending = None
@@ -84,7 +84,7 @@ class LayoutMixin:
             self.pulsing = bool(n.get("needs"))
             if not self.pulsing:
                 self.tray.show(self.tray_icons["done" if n.get("done") else "working"], tip)
-        if (self.tray_mode() and self.popup and time.time() - self.shown_at > 1.0
+        if (self.tray_mode() and self.popup and not self.picking and time.time() - self.shown_at > 1.0
                 and time.time() - getattr(self, 'menu_open', 0) > 1.5
                 and win32.user32.GetForegroundWindow() != self.my_hwnd):
             self.hide_popup()        # clicked somewhere else, like the OneDrive popup

@@ -189,10 +189,24 @@ def f(hub):
     check("draft and focus kept through a redraw", st["entry"].get() == "hello there"
           and hub.root.focus_get() is st["entry"], (st["entry"].get(), hub.root.focus_get()))
     sent = []
-    hub.open_session = lambda r, prompt="": sent.append(prompt)
+    hub.open_session = lambda r, prompt="", files=(): sent.append((prompt, list(files)))
+    hub.attached[S["r"]["sid"]] = [r"C:\pics\site one.jpg", r"C:\notes\plan.md"]
+    hub.dirty()
+    hub.root.update()
+    sec = hub.foot.winfo_children()[1]
+    chips = [lab.cget("text") for f in sec.winfo_children()[2:3] for chip in f.winfo_children()
+             for lab in chip.winfo_children()][0::2]
+    check("attachments are listed above the reply box", chips == ["site one.jpg", "plan.md"]
+          and sec.winfo_children()[2].winfo_y() < sec.winfo_children()[1].winfo_y(), chips)
+    plus = [w for w in sec.winfo_children()[0].winfo_children() if "Attach" in w.cget("text")]
+    check("+ Attach sits above the reply box", len(plus) == 1, plus)
+    st = state(hub)
+    st["entry"].focus_force()
     st["entry"].event_generate("<Return>")
     hub.root.update()
-    check("Enter sends the reply", sent == ["hello there"], sent)
+    check("Enter sends the reply with its attachments",
+          sent == [("hello there", [r"C:\pics\site one.jpg", r"C:\notes\plan.md"])], sent)
+    hub.attached.clear()
     del hub.open_session
     # header at the bottom: the reply bar sits between the list and the header
     win32.work_area = S["real"]

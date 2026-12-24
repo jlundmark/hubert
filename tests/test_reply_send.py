@@ -53,7 +53,7 @@ other_hwnd = win32.user32.GetParent(other.winfo_id())
 
 hub = app.Hub.__new__(app.Hub)
 hub.root, hub.lock, hub.my_hwnd = root, threading.Lock(), my_hwnd
-hub.unseen, hub.drafts, hub.sending, hub.refocus, hub.shown_at = set(), {}, None, False, 0
+hub.unseen, hub.drafts, hub.attached, hub.sending, hub.refocus, hub.shown_at = set(), {}, {}, None, False, 0
 hub.dirty = lambda: None
 hub.mail, hub.handles, hub.exchanges, hub.notes, hub.failed = [], {}, {}, {}, set()
 chat = dict(sid="s1", name="Fix the invoice export bug", base="proj", entry="claude-vscode", status="idle", at=0)

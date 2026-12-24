@@ -26,7 +26,7 @@ win32.activate = lambda h: win32.user32.SetForegroundWindow(h)   # the real one 
 
 class Stub:
     unseen = set()
-    drafts = {"abc": "draft"}
+    drafts, attached = {"abc": "draft"}, {}
     sending = None
 
     def dirty(self):
